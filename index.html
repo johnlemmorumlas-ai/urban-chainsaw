@@ -1,0 +1,3160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>LEDGER — Training Log</title>
+<meta name="description" content="Offline-first personal gym progress tracker for the ULU program.">
+<meta name="theme-color" content="#0d0b0b">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ledger">
+<style>
+/* ==========================================================================
+   LEDGER — design tokens
+   Dark gothic editorial x modern fitness tool.
+   ========================================================================== */
+
+:root{
+  /* --- palette --- */
+  --c-black:        #0d0b0b;
+  --c-charcoal:      #171414;
+  --c-panel:         #1e1a1a;
+  --c-panel-raised:  #241f1f;
+  --c-hairline:      rgba(237,230,219,0.10);
+  --c-hairline-strong: rgba(237,230,219,0.18);
+  --c-blood:         #5c1420;
+  --c-crimson:       #a53347;
+  --c-crimson-bright:#c9455c;
+  --c-off:           #ece5d8;
+  --c-off-dim:       #b9b0a2;
+  --c-off-faint:     #837a6d;
+  --c-gold:          #b7924f;
+  --c-positive:      #7c9473;
+  --c-warn:          #c9a23f;
+
+  /* --- type --- */
+  --f-display: Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif;
+  --f-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --f-mono: ui-monospace, "SF Mono", "Cascadia Mono", "IBM Plex Mono", Consolas, monospace;
+
+  /* --- scale --- */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
+  --shadow-lift: 0 8px 24px rgba(0,0,0,0.45);
+
+  --nav-h: 68px;
+  --header-h: 56px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+}
+
+*, *::before, *::after{ box-sizing: border-box; }
+
+html{ -webkit-text-size-adjust: 100%; }
+
+body{
+  margin:0;
+  background-color: var(--c-black);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  color: var(--c-off);
+  font-family: var(--f-body);
+  font-size: 16px;
+  line-height: 1.45;
+  min-height: 100dvh;
+  position: relative;
+}
+
+/* When a custom wallpaper is set, dim it behind the UI so text stays readable.
+   z-index -1 keeps it beneath the body's own background paint and all normal
+   in-flow content, without needing every card to become semi-transparent. */
+body.has-bg::after{
+  content:"";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: rgba(13,11,11,0.62);
+  pointer-events: none;
+}
+html[data-theme="light"] body.has-bg::after{
+  background: rgba(237,230,217,0.68);
+}
+
+/* subtle grain texture, CSS-only noise, no external assets */
+body::before{
+  content:"";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 999;
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  background-size: 180px 180px;
+}
+
+h1,h2,h3,h4{
+  font-family: var(--f-display);
+  font-weight: 600;
+  margin: 0;
+  color: var(--c-off);
+  letter-spacing: 0.01em;
+}
+
+button, input, select, textarea{ font-family: inherit; color: inherit; }
+button{ cursor: pointer; }
+a{ color: var(--c-crimson-bright); }
+
+.eyebrow{
+  font-family: var(--f-body);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--c-off-faint);
+  font-weight: 600;
+}
+
+.numeric{ font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+
+/* ==========================================================================
+   Layout shell
+   ========================================================================== */
+
+.app-header{
+  position: sticky;
+  top:0;
+  z-index: 40;
+  height: calc(var(--header-h) + var(--safe-t));
+  padding-top: var(--safe-t);
+  display:flex;
+  align-items:center;
+  justify-content: space-between;
+  padding-left: 18px;
+  padding-right: 18px;
+  background: linear-gradient(180deg, var(--c-black) 70%, rgba(13,11,11,0.85));
+  border-bottom: 1px solid var(--c-hairline);
+  backdrop-filter: blur(6px);
+}
+
+.brand{ display:flex; align-items:center; gap:8px; }
+.brand-mark{ color: var(--c-crimson); font-size: 14px; }
+.brand-name{
+  font-family: var(--f-display);
+  font-size: 19px;
+  letter-spacing: 0.22em;
+  font-weight: 700;
+  color: var(--c-off);
+}
+
+.save-indicator{
+  display:flex; align-items:center; gap:6px;
+  font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--c-off-faint);
+  transition: opacity 0.3s ease;
+}
+.save-indicator .dot{
+  width:6px; height:6px; border-radius:50%;
+  background: var(--c-off-faint);
+}
+.save-indicator[data-state="saving"] .dot{ background: var(--c-warn); }
+.save-indicator[data-state="saving"] .label::before{ content:"Saving…"; }
+.save-indicator[data-state="saving"] .label{ font-size:0; }
+.save-indicator[data-state="saving"] .label::before{ font-size: 11px; }
+.save-indicator[data-state="saved"] .dot{ background: var(--c-positive); }
+.save-indicator[data-state="idle"]{ opacity: 0.55; }
+.save-indicator[data-state="error"] .dot{ background: var(--c-crimson-bright); }
+.save-indicator[data-state="error"] .label::before{ content:"Save failed"; font-size:11px; }
+.save-indicator[data-state="error"] .label{ font-size:0; }
+
+.app-main{
+  min-height: calc(100dvh - var(--header-h) - var(--nav-h) - var(--safe-t) - var(--safe-b));
+  padding: 16px 16px calc(32px + var(--nav-h) + var(--safe-b));
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.bottom-nav{
+  position: fixed;
+  left:0; right:0; bottom:0;
+  z-index: 50;
+  height: calc(var(--nav-h) + var(--safe-b));
+  padding-bottom: var(--safe-b);
+  display:flex;
+  background: var(--c-charcoal);
+  border-top: 1px solid var(--c-hairline);
+}
+.nav-btn{
+  flex:1;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap: 3px;
+  background: none; border: none;
+  color: var(--c-off-faint);
+  font-size: 10.5px;
+  letter-spacing: 0.03em;
+  padding: 6px 2px;
+  min-height: 48px;
+}
+.nav-icon{ font-size: 17px; line-height:1; }
+.nav-btn[aria-current="page"]{ color: var(--c-off); }
+.nav-btn[aria-current="page"] .nav-icon{ color: var(--c-crimson-bright); }
+.nav-btn:active{ opacity: 0.7; }
+
+/* ==========================================================================
+   Primitives
+   ========================================================================== */
+
+.card{
+  background: var(--c-panel);
+  border: 1px solid var(--c-hairline);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  margin-bottom: 14px;
+  position: relative;
+}
+.card-raised{ background: var(--c-panel-raised); }
+
+.section-title{
+  display:flex; align-items:baseline; justify-content:space-between;
+  margin: 26px 0 10px;
+}
+.section-title h2{ font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; }
+.section-title .link-btn{ font-size: 12px; }
+
+.link-btn{
+  background:none; border:none; color: var(--c-crimson-bright);
+  padding: 4px 0; font-size: 13px; font-weight:600;
+}
+
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--c-hairline-strong);
+  background: var(--c-panel-raised);
+  color: var(--c-off);
+  padding: 13px 18px;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  min-height: 48px;
+  width: 100%;
+  transition: transform 0.05s ease, opacity 0.15s ease;
+}
+.btn:active{ transform: scale(0.98); }
+.btn-primary{
+  background: var(--c-blood);
+  border-color: var(--c-blood);
+  color: var(--c-off);
+}
+.btn-primary:hover{ background: var(--c-crimson); }
+.btn-ghost{ background: transparent; }
+.btn-danger{ border-color: var(--c-crimson); color: var(--c-crimson-bright); background: transparent; }
+.btn-sm{ padding: 9px 14px; min-height: 38px; font-size: 13px; width: auto; }
+.btn-row{ display:flex; gap:10px; }
+.btn-row .btn{ width: auto; flex:1; }
+.btn:disabled{ opacity: 0.4; }
+
+.badge{
+  display:inline-flex; align-items:center;
+  font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
+  padding: 3px 7px; border-radius: 20px;
+  border: 1px solid var(--c-hairline-strong);
+  color: var(--c-off-dim);
+}
+.badge-uni{ color: var(--c-crimson-bright); border-color: var(--c-crimson); }
+.badge-pr{ color: var(--c-gold); border-color: var(--c-gold); }
+.badge-positive{ color: var(--c-positive); border-color: var(--c-positive); }
+.badge-warn{ color: var(--c-warn); border-color: var(--c-warn); }
+
+.empty-state{
+  text-align:center; padding: 46px 18px;
+  color: var(--c-off-faint);
+}
+.empty-state .glyph{ font-size: 26px; color: var(--c-crimson); margin-bottom: 12px; display:block; }
+.empty-state h3{ font-size: 16px; color: var(--c-off); margin-bottom: 6px; }
+.empty-state p{ font-size: 13.5px; margin:0; max-width: 320px; margin-inline:auto; }
+
+.divider{ height:1px; background: var(--c-hairline); border:none; margin: 14px 0; }
+
+.stat-grid{ display:grid; grid-template-columns: repeat(2,1fr); gap: 10px; }
+.stat-box{
+  background: var(--c-panel-raised);
+  border: 1px solid var(--c-hairline);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+.stat-box .stat-value{ font-family: var(--f-mono); font-size: 20px; color: var(--c-off); }
+.stat-box .stat-label{ font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--c-off-faint); margin-top: 4px; }
+
+.field{ margin-bottom: 14px; }
+.field label{ display:block; font-size: 12px; letter-spacing: 0.04em; color: var(--c-off-dim); margin-bottom: 6px; }
+.field input[type="text"], .field input[type="number"], .field textarea, .field select{
+  width: 100%;
+  background: var(--c-charcoal);
+  border: 1px solid var(--c-hairline-strong);
+  border-radius: var(--radius-md);
+  padding: 11px 12px;
+  font-size: 15px;
+  color: var(--c-off);
+  min-height: 46px;
+}
+.field textarea{ min-height: 70px; resize: vertical; }
+.field input:focus, .field select:focus, .field textarea:focus, button:focus-visible, .nav-btn:focus-visible{
+  outline: 2px solid var(--c-crimson-bright);
+  outline-offset: 2px;
+}
+
+.toggle-row{ display:flex; border: 1px solid var(--c-hairline-strong); border-radius: var(--radius-md); overflow:hidden; }
+.toggle-row button{
+  flex:1; padding: 11px; background: var(--c-charcoal); border:none; color: var(--c-off-dim); font-size: 13.5px; font-weight:600;
+}
+.toggle-row button.active{ background: var(--c-blood); color: var(--c-off); }
+
+/* ==========================================================================
+   Toasts + modal
+   ========================================================================== */
+
+.toast-region{
+  position: fixed; left:0; right:0; top: calc(var(--safe-t) + 10px);
+  z-index: 200; display:flex; flex-direction:column; align-items:center; gap:8px;
+  pointer-events:none;
+}
+.toast{
+  background: var(--c-panel-raised);
+  border: 1px solid var(--c-hairline-strong);
+  color: var(--c-off);
+  padding: 11px 16px;
+  border-radius: 30px;
+  font-size: 13.5px;
+  box-shadow: var(--shadow-lift);
+  max-width: 88vw;
+  display:flex; align-items:center; gap: 10px;
+  animation: toast-in 0.22s ease;
+}
+.toast .undo-btn{ background:none;border:none;color:var(--c-crimson-bright);font-weight:700;font-size:13px; }
+@keyframes toast-in{ from{ opacity:0; transform: translateY(-8px);} to{opacity:1; transform:translateY(0);} }
+
+.modal-overlay{
+  position: fixed; inset:0; background: rgba(6,5,5,0.72);
+  z-index: 300; display:flex; align-items:flex-end; justify-content:center;
+  animation: fade-in 0.15s ease;
+}
+@keyframes fade-in{ from{opacity:0;} to{opacity:1;} }
+.modal-sheet{
+  width:100%; max-width: 560px;
+  background: var(--c-panel);
+  border: 1px solid var(--c-hairline-strong);
+  border-bottom: none;
+  border-radius: 18px 18px 0 0;
+  padding: 22px 18px calc(22px + var(--safe-b));
+  max-height: 86dvh;
+  overflow-y:auto;
+}
+.modal-sheet h3{ font-size: 17px; margin-bottom: 8px; }
+.modal-sheet p{ color: var(--c-off-dim); font-size: 14px; line-height:1.55; }
+
+/* ==========================================================================
+   Dashboard
+   ========================================================================== */
+
+.hero-card{
+  background: linear-gradient(160deg, var(--c-panel-raised), var(--c-panel) 70%);
+  border: 1px solid var(--c-hairline-strong);
+  border-radius: var(--radius-lg);
+  padding: 22px 18px;
+  position: relative;
+  overflow:hidden;
+}
+.hero-card::after{
+  content:"✦";
+  position:absolute; right: -6px; top:-10px; font-size: 90px;
+  color: rgba(165,51,71,0.08);
+}
+.hero-eyebrow{ font-size:11px; letter-spacing:0.14em; text-transform:uppercase; color:var(--c-off-faint); }
+.hero-title{ font-size: 30px; margin-top: 6px; letter-spacing: 0.03em; }
+.hero-sub{ color: var(--c-off-dim); font-size: 13.5px; margin-top: 6px; }
+.hero-actions{ margin-top: 18px; display:flex; gap:10px; }
+
+.seal{
+  width: 46px; height:46px; border-radius:50%;
+  border: 2px solid var(--c-gold);
+  display:flex; align-items:center; justify-content:center;
+  font-family: var(--f-display); font-size: 18px; color: var(--c-gold);
+  flex-shrink:0;
+  position: relative;
+}
+.seal::before{
+  content:""; position:absolute; inset:-5px; border-radius:50%;
+  border: 1px dashed rgba(183,146,79,0.4);
+}
+
+.pr-row{ display:flex; align-items:center; gap:12px; padding: 10px 0; border-bottom: 1px solid var(--c-hairline); }
+.pr-row:last-child{ border-bottom:none; }
+.pr-row .pr-name{ font-weight:600; font-size:14px; }
+.pr-row .pr-detail{ font-size:12.5px; color: var(--c-off-faint); }
+
+.history-item{
+  display:flex; align-items:center; gap: 14px;
+  padding: 13px 0; border-bottom: 1px solid var(--c-hairline);
+}
+.history-item:last-child{ border-bottom:none; }
+.history-item .h-index{ font-family: var(--f-display); font-size: 20px; color: var(--c-off-faint); width: 30px; }
+.history-item .h-body{ flex:1; }
+.history-item .h-title{ font-weight:600; font-size: 14.5px; display:flex; gap:8px; align-items:center; }
+.history-item .h-meta{ font-size: 12px; color: var(--c-off-faint); margin-top: 2px; }
+.history-item .h-chevron{ color: var(--c-off-faint); }
+
+/* ==========================================================================
+   Workout / active session
+   ========================================================================== */
+
+.workout-header{
+  display:flex; align-items:center; justify-content:space-between;
+  margin-bottom: 6px;
+}
+.workout-progress-bar{
+  height: 6px; border-radius: 4px; background: var(--c-charcoal);
+  overflow:hidden; margin: 10px 0 16px;
+  border: 1px solid var(--c-hairline);
+}
+.workout-progress-fill{ height:100%; background: linear-gradient(90deg, var(--c-blood), var(--c-crimson-bright)); transition: width 0.25s ease; }
+
+.exercise-card{ }
+.exercise-card .ex-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+.exercise-card .ex-name{ font-size: 16px; font-weight:700; font-family: var(--f-display); }
+.exercise-card .ex-sub{ font-size: 11.5px; color: var(--c-off-faint); margin-top:3px; display:flex; gap:8px; flex-wrap:wrap;}
+.exercise-card .ex-prev{
+  font-size: 12px; color: var(--c-off-dim);
+  background: var(--c-charcoal); border-radius: var(--radius-sm);
+  padding: 8px 10px; margin: 10px 0; font-family: var(--f-mono);
+}
+
+.set-row{
+  display:flex; align-items:center; gap:8px; padding: 8px 0;
+  border-top: 1px solid var(--c-hairline);
+}
+.set-row:first-of-type{ border-top:none; }
+.set-index{
+  width: 26px; height:26px; border-radius:50%; flex-shrink:0;
+  border: 1px solid var(--c-hairline-strong);
+  display:flex; align-items:center; justify-content:center;
+  font-family: var(--f-mono); font-size: 12px; color: var(--c-off-dim);
+}
+.set-row.completed .set-index{ background: var(--c-blood); border-color: var(--c-blood); color:var(--c-off); }
+.set-inputs{ display:flex; gap:6px; flex:1; }
+.set-inputs input{
+  width: 100%; min-width: 0;
+  background: var(--c-charcoal); border: 1px solid var(--c-hairline-strong);
+  border-radius: var(--radius-sm); padding: 9px 6px; text-align:center;
+  font-family: var(--f-mono); font-size: 15px; color: var(--c-off);
+  min-height: 42px;
+}
+.set-unit-label{ font-size:10px; color:var(--c-off-faint); text-align:center; margin-top:2px; letter-spacing:0.04em; }
+.set-side-label{ font-size: 10px; color: var(--c-off-faint); text-align:center; letter-spacing:0.06em; text-transform:uppercase; margin-bottom:2px; }
+.set-col{ flex:1; min-width:0; }
+.set-complete-btn{
+  width: 42px; height:42px; border-radius: 50%; flex-shrink:0;
+  border: 1px solid var(--c-hairline-strong); background: var(--c-charcoal);
+  color: var(--c-off-faint); font-size: 17px;
+}
+.set-row.completed .set-complete-btn{ background: var(--c-positive); border-color: var(--c-positive); color:#0d0b0b; }
+.set-row.skipped .set-complete-btn{ background: var(--c-panel-raised); color: var(--c-off-faint); text-decoration: line-through; }
+.set-row.skipped .set-index{ opacity:0.4; }
+
+.quick-row{ display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+
+/* Per-exercise unit preference toggle, sits in the exercise card header */
+.unit-toggle{ width:auto; }
+.unit-toggle button{ padding: 6px 12px; font-size: 12px; min-height:0; }
+
+/* RIR + failure chip row under each set */
+.rir-row{
+  display:flex; align-items:center; gap:6px; flex-wrap:wrap;
+  padding: 6px 0 10px 34px; margin-top:-2px;
+}
+.rir-label{ font-size:10px; letter-spacing:0.06em; text-transform:uppercase; color:var(--c-off-faint); margin-right:2px; }
+.rir-chip{ padding: 5px 9px; font-size:11px; }
+.rir-chip.active{ background: var(--c-blood); border-color: var(--c-blood); color: var(--c-off); }
+.failure-chip{ padding: 5px 10px; font-size:11px; }
+.failure-chip.active{ background: var(--c-crimson); border-color: var(--c-crimson); color: var(--c-off); }
+.chip-btn{
+  border: 1px solid var(--c-hairline-strong); background: var(--c-charcoal);
+  color: var(--c-off-dim); border-radius: 20px; padding: 7px 12px; font-size: 12px;
+}
+.chip-btn:active{ background: var(--c-panel-raised); }
+
+.cardio-card .cardio-timer{
+  font-family: var(--f-mono); font-size: 44px; text-align:center; letter-spacing: 0.03em;
+  padding: 10px 0 4px; color: var(--c-off);
+}
+.cardio-target{ text-align:center; font-size: 11.5px; color: var(--c-off-faint); letter-spacing:0.06em; text-transform:uppercase; }
+.timer-controls{ display:flex; gap:8px; margin-top: 14px; }
+.cardio-fields{ display:grid; grid-template-columns: repeat(3,1fr); gap:8px; margin-top: 12px; }
+
+.rest-timer-bar{
+  position: fixed; left:0; right:0; bottom: calc(var(--nav-h) + var(--safe-b));
+  z-index: 45; background: var(--c-blood); color: var(--c-off);
+  display:flex; align-items:center; justify-content:space-between;
+  padding: 10px 16px; font-family: var(--f-mono); font-size: 15px;
+  border-top: 1px solid rgba(0,0,0,0.3);
+}
+.rest-timer-bar .rt-controls{ display:flex; gap:14px; align-items:center; }
+.rest-timer-bar button{ background:none; border:none; color: var(--c-off); font-size:13px; font-family: var(--f-body); font-weight:600; }
+
+.resume-banner{
+  border: 1px solid var(--c-crimson);
+  background: rgba(165,51,71,0.08);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  margin-bottom: 18px;
+}
+.resume-banner h3{ font-size:15px; margin-bottom:4px; }
+.resume-banner p{ font-size:12.5px; color: var(--c-off-dim); margin: 0 0 12px; }
+
+.choice-grid{ display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.choice-card{
+  background: var(--c-panel); border: 1px solid var(--c-hairline-strong);
+  border-radius: var(--radius-lg); padding: 20px 14px; text-align:center;
+}
+.choice-card .choice-icon{ font-size:22px; color: var(--c-crimson); margin-bottom:8px; }
+.choice-card .choice-title{ font-family: var(--f-display); font-size:18px; }
+.choice-card .choice-sets{ font-size: 11.5px; color: var(--c-off-faint); margin: 4px 0 14px; }
+
+/* ==========================================================================
+   Summary
+   ========================================================================== */
+
+.summary-hero{ text-align:center; padding: 10px 0 20px; }
+.summary-hero .seal{ margin: 0 auto 14px; width:64px; height:64px; font-size:26px; }
+.summary-hero h1{ font-size: 26px; }
+.summary-hero .summary-type{ color: var(--c-off-faint); font-size: 13px; letter-spacing:0.1em; text-transform:uppercase; margin-top:4px; }
+
+/* ==========================================================================
+   Charts (simple sparkline / bar)
+   ========================================================================== */
+
+.chart-wrap{ padding: 6px 0; }
+.chart-wrap svg{ width:100%; height: 110px; display:block; }
+.trend-tag{ font-size:12px; letter-spacing:0.04em; }
+
+/* ==========================================================================
+   Misc utility
+   ========================================================================== */
+
+.flex-between{ display:flex; align-items:center; justify-content:space-between; }
+.mt-0{ margin-top:0; }
+.text-dim{ color: var(--c-off-dim); }
+.text-faint{ color: var(--c-off-faint); font-size: 12px; }
+.text-center{ text-align:center; }
+.mb-16{ margin-bottom:16px; }
+
+.search-input{
+  width:100%; background: var(--c-panel); border: 1px solid var(--c-hairline-strong);
+  border-radius: 30px; padding: 12px 16px; color: var(--c-off); font-size:14.5px;
+  margin-bottom: 16px; min-height: 46px;
+}
+
+.list-plain{ list-style:none; margin:0; padding:0; }
+
+@media (min-width: 480px){
+  .app-main{ padding-left: 22px; padding-right: 22px; }
+}
+
+/* ==========================================================================
+   Light theme — aged paper / editorial ledger, same accent family
+   ========================================================================== */
+
+html[data-theme="light"]{
+  --c-black:        #ede6d9;
+  --c-charcoal:      #e4dccb;
+  --c-panel:         #f4efe3;
+  --c-panel-raised:  #ece3d2;
+  --c-hairline:      rgba(30,24,18,0.10);
+  --c-hairline-strong: rgba(30,24,18,0.20);
+  --c-blood:         #7a1c2b;
+  --c-crimson:       #8f2638;
+  --c-crimson-bright:#9c2b3a;
+  --c-off:           #221c17;
+  --c-off-dim:       #4c433a;
+  --c-off-faint:     #7a6f60;
+  --c-gold:          #8a6a2e;
+  --c-positive:      #4b6b42;
+  --c-warn:          #8a6a1e;
+}
+html[data-theme="light"] body::before{ opacity: 0.035; }
+
+@media (prefers-reduced-motion: reduce){
+  *{ animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
+
+</style>
+</head>
+<body>
+
+<div id="toast-region" class="toast-region" aria-live="polite"></div>
+<div id="modal-root"></div>
+
+<header class="app-header">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">✦</span>
+    <span class="brand-name">LEDGER</span>
+  </div>
+  <div id="save-indicator" class="save-indicator" data-state="idle"><span class="dot"></span><span class="label">Saved</span></div>
+</header>
+
+<main id="app" class="app-main" role="main"></main>
+
+<nav class="bottom-nav" aria-label="Primary">
+  <button class="nav-btn" data-route="dashboard" aria-current="page">
+    <span class="nav-icon" aria-hidden="true">◆</span><span>Dashboard</span>
+  </button>
+  <button class="nav-btn" data-route="workout">
+    <span class="nav-icon" aria-hidden="true">⚔</span><span>Workout</span>
+  </button>
+  <button class="nav-btn" data-route="history">
+    <span class="nav-icon" aria-hidden="true">☰</span><span>History</span>
+  </button>
+  <button class="nav-btn" data-route="exercises">
+    <span class="nav-icon" aria-hidden="true">✦</span><span>Exercises</span>
+  </button>
+  <button class="nav-btn" data-route="settings">
+    <span class="nav-icon" aria-hidden="true">⚙</span><span>Settings</span>
+  </button>
+</nav>
+
+<script>
+// ============================================================================
+// LEDGER — single-file build.
+// ============================================================================
+
+// ============================================================================
+// UTILS — pure helper functions. No storage access here.
+// ============================================================================
+
+const KG_PER_LB = 0.45359237;
+const LB_PER_KG = 2.20462262185;
+
+function uid() {
+  if (crypto && crypto.randomUUID) return crypto.randomUUID();
+  return "id-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+}
+
+function nowISO() {
+  return new Date().toISOString();
+}
+
+// ---- unit conversion. Internal storage is always kg / km. ----
+
+function kgToLb(kg) { return kg * LB_PER_KG; }
+function lbToKg(lb) { return lb * KG_PER_LB; }
+function kmToMi(km) { return km * 0.621371; }
+function miToKm(mi) { return mi / 0.621371; }
+
+function displayWeight(kg, unit) {
+  if (kg == null || Number.isNaN(kg)) return null;
+  return unit === "lb" ? kgToLb(kg) : kg;
+}
+function toStorageWeight(value, unit) {
+  if (value == null || Number.isNaN(value)) return null;
+  return unit === "lb" ? lbToKg(value) : value;
+}
+function displayDistance(km, unit) {
+  if (km == null || Number.isNaN(km)) return null;
+  return unit === "miles" ? kmToMi(km) : km;
+}
+function toStorageDistance(value, unit) {
+  if (value == null || Number.isNaN(value)) return null;
+  return unit === "miles" ? miToKm(value) : value;
+}
+
+function roundTo(n, decimals = 1) {
+  if (n == null || Number.isNaN(n)) return null;
+  const f = Math.pow(10, decimals);
+  return Math.round(n * f) / f;
+}
+
+// ---- formatting ----
+
+function formatDate(iso, opts = {}) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return d.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric", ...opts });
+}
+
+function formatDateShort(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function formatTime(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+function formatDuration(seconds) {
+  seconds = Math.max(0, Math.round(seconds || 0));
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function formatMinutes(seconds) {
+  return Math.round((seconds || 0) / 60);
+}
+
+// ---- exercise math ----
+
+function setVolume(set) {
+  if (!set || !set.completed) return 0;
+  if (set.unilateral) {
+    const l = (set.leftWeightKg || 0) * (set.leftReps || 0);
+    const r = (set.rightWeightKg || 0) * (set.rightReps || 0);
+    return l + r;
+  }
+  return (set.weightKg || 0) * (set.reps || 0);
+}
+
+function exerciseVolume(exerciseEntry) {
+  if (!exerciseEntry || !exerciseEntry.sets) return 0;
+  return exerciseEntry.sets.reduce((sum, s) => sum + setVolume(s), 0);
+}
+
+function workoutVolume(workout) {
+  if (!workout || !workout.exercises) return 0;
+  return workout.exercises.reduce((sum, e) => sum + exerciseVolume(e), 0);
+}
+
+function countCompletedSets(workout) {
+  if (!workout) return { completed: 0, skipped: 0, programmed: 0 };
+  let completed = 0, skipped = 0, programmed = 0;
+  for (const e of workout.exercises) {
+    for (const s of e.sets) {
+      programmed++;
+      if (s.completed) completed++;
+      else if (s.skipped) skipped++;
+    }
+  }
+  return { completed, skipped, programmed };
+}
+
+function computeWorkoutStatus(workout) {
+  const { completed, programmed } = countCompletedSets(workout);
+  if (completed === 0) return "abandoned";
+  if (completed === programmed) return "completed";
+  return "partial";
+}
+
+// ---- streak (consecutive training days with a completed workout) ----
+function computeStreak(workouts) {
+  const days = new Set(
+    workouts
+      .filter((w) => w.status === "completed")
+      .map((w) => (w.completedAt || w.startedAt).slice(0, 10))
+  );
+  if (days.size === 0) return 0;
+
+  let streak = 0;
+  let cursor = new Date();
+  cursor.setHours(0, 0, 0, 0);
+
+  // Allow the streak to count "today" only if trained, otherwise start from yesterday.
+  const todayKey = cursor.toISOString().slice(0, 10);
+  if (!days.has(todayKey)) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  while (true) {
+    const key = cursor.toISOString().slice(0, 10);
+    if (days.has(key)) {
+      streak++;
+      cursor.setDate(cursor.getDate() - 1);
+    } else {
+      break;
+    }
+  }
+  return streak;
+}
+
+// ---- trend analysis for an exercise: improving / stable / declining ----
+function computeTrend(exerciseHistory) {
+  // exerciseHistory: array of {date, volume} sorted ascending, from completed workouts
+  if (!exerciseHistory || exerciseHistory.length < 3) {
+    return { trend: "insufficient", label: "Not enough data to determine a trend." };
+  }
+  const recent = exerciseHistory.slice(-3);
+  const earlier = exerciseHistory.slice(-6, -3);
+  if (earlier.length === 0) {
+    return { trend: "insufficient", label: "Not enough data to determine a trend." };
+  }
+  const avg = (arr) => arr.reduce((s, x) => s + x.volume, 0) / arr.length;
+  const recentAvg = avg(recent);
+  const earlierAvg = avg(earlier);
+  if (earlierAvg === 0) return { trend: "insufficient", label: "Not enough data to determine a trend." };
+  const change = (recentAvg - earlierAvg) / earlierAvg;
+  if (change > 0.05) return { trend: "improving", label: "Improving" };
+  if (change < -0.05) return { trend: "declining", label: "Declining" };
+  return { trend: "stable", label: "Stable" };
+}
+
+function debounce(fn, ms) {
+  let t = null;
+  return (...args) => {
+    clearTimeout(t);
+    t = setTimeout(() => fn(...args), ms);
+  };
+}
+
+function clamp(n, min, max) {
+  return Math.max(min, Math.min(max, n));
+}
+
+// ---- RIR (Reps In Reserve) ----
+const RIR_OPTIONS = [
+  { value: "5+", label: "5+" },
+  { value: "4", label: "4" },
+  { value: "3", label: "3" },
+  { value: "2", label: "2" },
+  { value: "1", label: "1" },
+  { value: "0", label: "Failure" },
+];
+
+// ---- per-exercise weight unit preference ----
+// settings.exerciseUnits is a { [exerciseId]: "kg" | "lb" } map. Exercises
+// with no explicit preference fall back to kg. Changing one exercise's unit
+// never touches this map's other entries.
+function getExerciseUnit(settings, exerciseId) {
+  return (settings && settings.exerciseUnits && settings.exerciseUnits[exerciseId]) || "kg";
+}
+// ============================================================================
+// PROGRAM DEFINITION — single source of truth for the built-in exercises.
+//
+// Editing a set count here only affects *future* workouts — historical
+// workout records store their own snapshot of what was actually performed
+// and are never mutated by changes here (see storage.js / db.js).
+//
+// User-added custom exercises (created in-app via Settings > Program) are
+// layered on top at runtime via applyCustomExercises() — see below. They are
+// stored in IndexedDB, not in this file, since this file is static source code.
+// ============================================================================
+
+const SCHEMA_VERSION = 1;
+
+// Only these three exercises are unilateral (left/right). Do not add others.
+const UNILATERAL_IDS = new Set(["lateral-raise-machine", "recline-curl", "pf-oblique-twist"]);
+
+function ex(id, name, sets) {
+  return { id, name, sets, unilateral: UNILATERAL_IDS.has(id) };
+}
+
+const UPPER_EXERCISES = [
+  ex("shoulder-press", "Shoulder Press", 2),
+  ex("lateral-raise-machine", "Lateral Raise Machine", 2),
+  ex("reverse-pec-fly", "Rear Delt Fly", 2),
+  ex("recline-curl", "Recline Curl", 2),
+  ex("preacher-curl", "Preacher Curl", 1),
+  ex("tricep-overhead", "Tricep Overhead", 2),
+  ex("tricep-ext", "Tricep Ext", 1),
+  ex("pec-fly", "Pec Fly", 2),
+  ex("narrow-grip-press", "Narrow Grip Press", 2),
+  ex("pullovers", "Pullovers", 1),
+  ex("lat-pulldown", "Lat Pulldown", 2),
+  ex("sagittal-pulldown", "Sagittal Pulldown", 2),
+  ex("kelso-shrugs", "Kelso Shrugs", 2),
+  ex("vertical-shrugs", "Vertical Shrugs", 1),
+];
+
+const LOWER_EXERCISES = [
+  ex("leg-extensions", "Leg Extensions", 2),
+  ex("leg-press", "Leg Press", 2),
+  ex("lying-ham", "Lying Ham", 2),
+  ex("adductors", "Adductors", 2),
+  ex("hip-hinge", "Hip Hinge", 2),
+  ex("toe-press", "Toe Press", 2),
+  ex("decline-crunch", "Decline Crunch", 2),
+  ex("leg-raises", "Leg Raises", 2),
+  ex("pf-oblique-twist", "PF Oblique Twist", 2),
+  ex("forearm-extensor", "Forearm Extensors", 2),
+  ex("forearm-flexion", "Forearm Flexion", 2),
+  ex("reverse-curl", "Reverse Curls", 2),
+];
+
+const PROGRAM = {
+  upper: { key: "upper", label: "Upper", exercises: [...UPPER_EXERCISES] },
+  lower: { key: "lower", label: "Lower", exercises: [...LOWER_EXERCISES] },
+};
+
+// Called once at boot (and again right after adding a new custom exercise)
+// with the current list from storage. Rebuilds PROGRAM.upper/lower.exercises
+// as [built-ins, ...custom for that type] — the PROGRAM object reference and
+// PROGRAM.upper/PROGRAM.lower object references never change, only the
+// .exercises array they point to, so every other module that already holds
+// a reference to PROGRAM keeps working without changes.
+function applyCustomExercises(customList) {
+  const list = customList || [];
+  for (const type of ["upper", "lower"]) {
+    const base = type === "upper" ? UPPER_EXERCISES : LOWER_EXERCISES;
+    const custom = list
+      .filter((c) => c.type === type)
+      .map((c) => ({ id: c.id, name: c.name, sets: c.sets, unilateral: false, custom: true }));
+    PROGRAM[type].exercises = [...base, ...custom];
+  }
+}
+
+function programTotalSets(type) {
+  return PROGRAM[type].exercises.reduce((sum, e) => sum + e.sets, 0);
+}
+
+function allExerciseDefs() {
+  return [...PROGRAM.upper.exercises, ...PROGRAM.lower.exercises];
+}
+
+function findExerciseDef(id) {
+  return allExerciseDefs().find((e) => e.id === id) || null;
+}
+
+// Given the last completed workout type, what should be suggested next.
+// Only *completed* workouts advance the cycle (enforced by caller).
+function nextSuggested(lastCompletedType) {
+  if (lastCompletedType === "upper") return "lower";
+  if (lastCompletedType === "lower") return "upper";
+  return "upper"; // brand-new user, no history yet
+}
+// ============================================================================
+// DB — low-level IndexedDB engine.
+//
+// This module ONLY knows how to open the database and do generic CRUD against
+// its object stores. It has no knowledge of workouts, settings, or program
+// concepts — that logic lives in storage.js, which is the layer the rest of
+// the app is supposed to talk to. Nothing outside db.js/storage.js should
+// touch indexedDB directly.
+// ============================================================================
+
+const DB_NAME = "ledger-gym-db";
+const DB_VERSION = 1;
+
+const STORE_WORKOUTS = "workouts";
+const STORE_ACTIVE = "activeWorkout";
+const STORE_KV = "kv";
+
+let dbPromise = null;
+let unavailableReason = null;
+
+function openDB() {
+  if (dbPromise) return dbPromise;
+
+  dbPromise = new Promise((resolve, reject) => {
+    if (!("indexedDB" in window)) {
+      unavailableReason = "IndexedDB is not supported in this browser.";
+      reject(new Error(unavailableReason));
+      return;
+    }
+
+    let request;
+    try {
+      request = indexedDB.open(DB_NAME, DB_VERSION);
+    } catch (err) {
+      unavailableReason = "IndexedDB could not be opened: " + err.message;
+      reject(err);
+      return;
+    }
+
+    request.onupgradeneeded = (event) => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORE_WORKOUTS)) {
+        const store = db.createObjectStore(STORE_WORKOUTS, { keyPath: "id" });
+        store.createIndex("byStartedAt", "startedAt", { unique: false });
+        store.createIndex("byStatus", "status", { unique: false });
+      }
+      if (!db.objectStoreNames.contains(STORE_ACTIVE)) {
+        db.createObjectStore(STORE_ACTIVE, { keyPath: "id" });
+      }
+      if (!db.objectStoreNames.contains(STORE_KV)) {
+        db.createObjectStore(STORE_KV, { keyPath: "key" });
+      }
+    };
+
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
+
+    request.onerror = () => {
+      unavailableReason = "IndexedDB failed to open: " + (request.error ? request.error.message : "unknown error");
+      reject(request.error || new Error(unavailableReason));
+    };
+
+    request.onblocked = () => {
+      unavailableReason = "IndexedDB open was blocked by another open tab.";
+    };
+  });
+
+  return dbPromise;
+}
+
+function getUnavailableReason() {
+  return unavailableReason;
+}
+
+function tx(db, storeName, mode) {
+  const transaction = db.transaction(storeName, mode);
+  return transaction.objectStore(storeName);
+}
+
+function wrapRequest(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function withStore(storeName, mode, fn) {
+  try {
+    const db = await openDB();
+    const store = tx(db, storeName, mode);
+    return await fn(store);
+  } catch (err) {
+    console.error(`[db] operation failed on store "${storeName}":`, err);
+    throw err;
+  }
+}
+
+const db = {
+  async getAll(storeName) {
+    return withStore(storeName, "readonly", (store) => wrapRequest(store.getAll()));
+  },
+  async get(storeName, key) {
+    return withStore(storeName, "readonly", (store) => wrapRequest(store.get(key)));
+  },
+  async put(storeName, value) {
+    return withStore(storeName, "readwrite", (store) => wrapRequest(store.put(value)));
+  },
+  async delete(storeName, key) {
+    return withStore(storeName, "readwrite", (store) => wrapRequest(store.delete(key)));
+  },
+  async clear(storeName) {
+    return withStore(storeName, "readwrite", (store) => wrapRequest(store.clear()));
+  },
+  async count(storeName) {
+    return withStore(storeName, "readonly", (store) => wrapRequest(store.count()));
+  },
+};
+
+const STORES = { WORKOUTS: STORE_WORKOUTS, ACTIVE: STORE_ACTIVE, KV: STORE_KV };
+
+// Probe used at boot to detect a corrupt/unavailable database early so the
+// UI can show recovery instructions instead of failing silently later.
+async function probeDB() {
+  try {
+    await openDB();
+    await db.count(STORE_KV);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, reason: err.message || String(err) };
+  }
+}
+// ============================================================================
+// STORAGE — the data layer. UI code must go through this module only; it must
+// never touch db.js or indexedDB directly. This indirection is what makes a
+// future upgrade (e.g. syncing to a cloud database) possible without
+// rewriting every screen.
+// ============================================================================
+
+const KV_SETTINGS = "settings";
+const KV_PROGRAM_STATE = "programState";
+const KV_META = "meta";
+const KV_CUSTOM_EXERCISES = "customExercises";
+const ACTIVE_ID = "active";
+
+const DEFAULT_SETTINGS = {
+  theme: "dark",
+  backgroundImage: null,
+  exerciseUnits: {}, // { [exerciseId]: "kg" | "lb" }, missing entries default to kg
+};
+
+const DEFAULT_PROGRAM_STATE = { lastCompletedType: null };
+const DEFAULT_META = { schemaVersion: SCHEMA_VERSION, lastBackupAt: null };
+
+let saveListeners = [];
+function onSaveStateChange(fn) {
+  saveListeners.push(fn);
+  return () => { saveListeners = saveListeners.filter((f) => f !== fn); };
+}
+function emitSaveState(state) {
+  for (const fn of saveListeners) fn(state);
+}
+
+// Wrap every mutating call so the UI can show a "Saving… / Saved / Save failed" indicator.
+async function saving(fn) {
+  emitSaveState("saving");
+  try {
+    const result = await fn();
+    emitSaveState("saved");
+    return result;
+  } catch (err) {
+    emitSaveState("error");
+    throw err;
+  }
+}
+
+async function init() {
+  const probe = await probeDB();
+  if (!probe.ok) {
+    return { ok: false, reason: probe.reason };
+  }
+  const meta = await db.get(STORES.KV, KV_META);
+  if (!meta) {
+    await db.put(STORES.KV, { key: KV_META, ...DEFAULT_META });
+  }
+  const settings = await db.get(STORES.KV, KV_SETTINGS);
+  if (!settings) {
+    await db.put(STORES.KV, { key: KV_SETTINGS, ...DEFAULT_SETTINGS });
+  }
+  const programState = await db.get(STORES.KV, KV_PROGRAM_STATE);
+  if (!programState) {
+    await db.put(STORES.KV, { key: KV_PROGRAM_STATE, ...DEFAULT_PROGRAM_STATE });
+  }
+  const customExercises = await db.get(STORES.KV, KV_CUSTOM_EXERCISES);
+  if (!customExercises) {
+    await db.put(STORES.KV, { key: KV_CUSTOM_EXERCISES, list: [] });
+  }
+  return { ok: true };
+}
+
+function dbUnavailableReason() {
+  return getUnavailableReason();
+}
+
+// ---------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------
+
+async function getSettings() {
+  const s = await db.get(STORES.KV, KV_SETTINGS);
+  if (!s) return { ...DEFAULT_SETTINGS };
+  const { key, ...rest } = s;
+  return { ...DEFAULT_SETTINGS, ...rest };
+}
+
+async function saveSettings(partial) {
+  return saving(async () => {
+    const current = await getSettings();
+    const merged = { ...current, ...partial };
+    await db.put(STORES.KV, { key: KV_SETTINGS, ...merged });
+    return merged;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Program cycle state
+// ---------------------------------------------------------------------------
+
+async function getProgramState() {
+  const s = await db.get(STORES.KV, KV_PROGRAM_STATE);
+  if (!s) return { ...DEFAULT_PROGRAM_STATE };
+  const { key, ...rest } = s;
+  return { ...DEFAULT_PROGRAM_STATE, ...rest };
+}
+
+async function setLastCompletedType(type) {
+  const current = await getProgramState();
+  await db.put(STORES.KV, { key: KV_PROGRAM_STATE, ...current, lastCompletedType: type });
+}
+
+// ---------------------------------------------------------------------------
+// Meta / backup status
+// ---------------------------------------------------------------------------
+
+async function getMeta() {
+  const m = await db.get(STORES.KV, KV_META);
+  if (!m) return { ...DEFAULT_META };
+  const { key, ...rest } = m;
+  return { ...DEFAULT_META, ...rest };
+}
+
+async function setLastBackupAt(iso) {
+  const current = await getMeta();
+  await db.put(STORES.KV, { key: KV_META, ...current, lastBackupAt: iso });
+}
+
+// ---------------------------------------------------------------------------
+// Workouts
+// ---------------------------------------------------------------------------
+
+async function getWorkouts() {
+  const all = await db.getAll(STORES.WORKOUTS);
+  return all.sort((a, b) => new Date(b.startedAt) - new Date(a.startedAt));
+}
+
+async function getWorkout(id) {
+  return db.get(STORES.WORKOUTS, id);
+}
+
+async function saveWorkout(workout) {
+  return saving(async () => {
+    if (!workout.id) workout.id = uid();
+    await db.put(STORES.WORKOUTS, workout);
+    if (workout.status === "completed") {
+      await setLastCompletedType(workout.type);
+    }
+    return workout;
+  });
+}
+
+const updateWorkout = saveWorkout;
+
+async function deleteWorkout(id) {
+  return saving(async () => {
+    await db.delete(STORES.WORKOUTS, id);
+    // Recompute the program cycle pointer from remaining history so deleting
+    // the most recent completed workout doesn't leave a stale suggestion.
+    const remaining = await getWorkouts();
+    const lastCompleted = remaining.find((w) => w.status === "completed");
+    const current = await getProgramState();
+    await db.put(STORES.KV, { key: KV_PROGRAM_STATE, ...current, lastCompletedType: lastCompleted ? lastCompleted.type : null });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Active (in-progress) workout — survives refresh / app restart
+// ---------------------------------------------------------------------------
+
+async function getActiveWorkout() {
+  const w = await db.get(STORES.ACTIVE, ACTIVE_ID);
+  return w || null;
+}
+
+async function saveActiveWorkout(workout) {
+  return saving(async () => {
+    await db.put(STORES.ACTIVE, { ...workout, id: ACTIVE_ID });
+  });
+}
+
+async function deleteActiveWorkout() {
+  return saving(async () => {
+    await db.delete(STORES.ACTIVE, ACTIVE_ID);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Custom exercises — user-added, layered on top of the built-in program.
+// ---------------------------------------------------------------------------
+
+async function getCustomExercises() {
+  const rec = await db.get(STORES.KV, KV_CUSTOM_EXERCISES);
+  return rec ? rec.list : [];
+}
+
+async function addCustomExercise(exerciseDef) {
+  return saving(async () => {
+    const current = await getCustomExercises();
+    const updated = [...current, exerciseDef];
+    await db.put(STORES.KV, { key: KV_CUSTOM_EXERCISES, list: updated });
+    return updated;
+  });
+}
+
+async function deleteCustomExercise(id) {
+  return saving(async () => {
+    const current = await getCustomExercises();
+    const updated = current.filter((e) => e.id !== id);
+    await db.put(STORES.KV, { key: KV_CUSTOM_EXERCISES, list: updated });
+    return updated;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Export / Import / Reset
+// ---------------------------------------------------------------------------
+
+async function exportAllData() {
+  const [workouts, active, settings, programState, meta, customExercises] = await Promise.all([
+    getWorkouts(),
+    getActiveWorkout(),
+    getSettings(),
+    getProgramState(),
+    getMeta(),
+    getCustomExercises(),
+  ]);
+
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    exportedAt: nowISO(),
+    settings,
+    program: programState,
+    workouts,
+    activeWorkout: active,
+    customExercises,
+    exerciseDefinitions: allExerciseDefs(),
+  };
+}
+
+async function markBackupComplete() {
+  await setLastBackupAt(nowISO());
+}
+
+function validateBackup(data) {
+  const errors = [];
+  if (!data || typeof data !== "object") { errors.push("File is not a valid backup object."); return errors; }
+  if (typeof data.schemaVersion !== "number") errors.push("Missing or invalid schemaVersion.");
+  if (data.schemaVersion > SCHEMA_VERSION) errors.push(`Backup was created by a newer app version (v${data.schemaVersion}). Update the app before importing.`);
+  if (!data.settings || typeof data.settings !== "object") errors.push("Missing settings object.");
+  if (!Array.isArray(data.workouts)) errors.push("Missing or invalid workouts array.");
+  else {
+    data.workouts.forEach((w, i) => {
+      if (!w.id) errors.push(`Workout at index ${i} is missing an id.`);
+      if (!w.type) errors.push(`Workout at index ${i} is missing a type.`);
+      if (!Array.isArray(w.exercises)) errors.push(`Workout at index ${i} is missing exercises.`);
+    });
+  }
+  return errors;
+}
+
+async function importAllData(raw) {
+  return saving(async () => {
+    let data;
+    try {
+      data = typeof raw === "string" ? JSON.parse(raw) : raw;
+    } catch (err) {
+      return { ok: false, errors: ["The file is not valid JSON and could not be read."] };
+    }
+
+    const errors = validateBackup(data);
+    if (errors.length) return { ok: false, errors };
+
+    // Migration hook: if a future schemaVersion introduces structural
+    // changes, transform `data` here before writing, keyed off data.schemaVersion.
+    // Historical data is always preserved — never silently dropped.
+
+    await db.clear(STORES.WORKOUTS);
+    for (const w of data.workouts) {
+      await db.put(STORES.WORKOUTS, w);
+    }
+
+    if (data.activeWorkout) {
+      await db.put(STORES.ACTIVE, { ...data.activeWorkout, id: ACTIVE_ID });
+    } else {
+      await db.delete(STORES.ACTIVE, ACTIVE_ID);
+    }
+
+    const mergedSettings = { ...DEFAULT_SETTINGS, ...data.settings };
+    await db.put(STORES.KV, { key: KV_SETTINGS, ...mergedSettings });
+
+    const mergedProgram = { ...DEFAULT_PROGRAM_STATE, ...(data.program || {}) };
+    await db.put(STORES.KV, { key: KV_PROGRAM_STATE, ...mergedProgram });
+
+    await db.put(STORES.KV, { key: KV_CUSTOM_EXERCISES, list: Array.isArray(data.customExercises) ? data.customExercises : [] });
+
+    await db.put(STORES.KV, { key: KV_META, schemaVersion: SCHEMA_VERSION, lastBackupAt: (await getMeta()).lastBackupAt });
+
+    return { ok: true };
+  });
+}
+
+async function resetAllData() {
+  return saving(async () => {
+    await db.clear(STORES.WORKOUTS);
+    await db.delete(STORES.ACTIVE, ACTIVE_ID);
+    await db.put(STORES.KV, { key: KV_SETTINGS, ...DEFAULT_SETTINGS });
+    await db.put(STORES.KV, { key: KV_PROGRAM_STATE, ...DEFAULT_PROGRAM_STATE });
+    await db.put(STORES.KV, { key: KV_CUSTOM_EXERCISES, list: [] });
+    await db.put(STORES.KV, { key: KV_META, schemaVersion: SCHEMA_VERSION, lastBackupAt: null });
+  });
+}
+
+const storage = {
+  init, dbUnavailableReason, onSaveStateChange, DEFAULT_SETTINGS,
+  getSettings, saveSettings, getProgramState, getMeta,
+  getWorkouts, getWorkout, saveWorkout, updateWorkout, deleteWorkout,
+  getActiveWorkout, saveActiveWorkout, deleteActiveWorkout,
+  getCustomExercises, addCustomExercise, deleteCustomExercise,
+  exportAllData, markBackupComplete, importAllData, resetAllData,
+};
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme === "light" ? "light" : "dark");
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", theme === "light" ? "#ede6d9" : "#0d0b0b");
+}
+
+function applyBackground(dataUrl) {
+  document.body.style.backgroundImage = dataUrl ? `url("${dataUrl}")` : "";
+  document.body.classList.toggle("has-bg", !!dataUrl);
+}
+// ============================================================================
+// UI helpers — toasts, modals, small DOM utilities shared across views.
+// ============================================================================
+
+const toastRegion = document.getElementById("toast-region");
+const modalRoot = document.getElementById("modal-root");
+
+function escapeHtml(str) {
+  if (str == null) return "";
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function toast(message, { undo, duration = 3200 } = {}) {
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.innerHTML = `<span>${escapeHtml(message)}</span>` + (undo ? `<button class="undo-btn" type="button">Undo</button>` : "");
+  toastRegion.appendChild(el);
+
+  let removed = false;
+  const remove = () => {
+    if (removed) return;
+    removed = true;
+    el.style.transition = "opacity 0.2s ease";
+    el.style.opacity = "0";
+    setTimeout(() => el.remove(), 200);
+  };
+
+  if (undo) {
+    el.querySelector(".undo-btn").addEventListener("click", () => {
+      remove();
+      undo();
+    });
+  }
+
+  setTimeout(remove, duration);
+  return remove;
+}
+
+// Returns a Promise<boolean> resolved true if the user confirms.
+function confirmModal({ title, body, confirmLabel = "Confirm", cancelLabel = "Cancel", danger = false }) {
+  return new Promise((resolve) => {
+    const overlay = document.createElement("div");
+    overlay.className = "modal-overlay";
+    overlay.innerHTML = `
+      <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <h3 id="modal-title">${escapeHtml(title)}</h3>
+        <p>${body}</p>
+        <div class="btn-row" style="margin-top:18px;">
+          <button class="btn btn-ghost" data-act="cancel" type="button">${escapeHtml(cancelLabel)}</button>
+          <button class="btn ${danger ? "btn-danger" : "btn-primary"}" data-act="confirm" type="button">${escapeHtml(confirmLabel)}</button>
+        </div>
+      </div>`;
+    modalRoot.appendChild(overlay);
+
+    function close(result) {
+      overlay.remove();
+      resolve(result);
+    }
+    overlay.addEventListener("click", (e) => { if (e.target === overlay) close(false); });
+    overlay.querySelector('[data-act="cancel"]').addEventListener("click", () => close(false));
+    overlay.querySelector('[data-act="confirm"]').addEventListener("click", () => close(true));
+  });
+}
+
+function closeAnyModal() {
+  modalRoot.innerHTML = "";
+}
+
+// Wires the header save indicator to storage.js's onSaveStateChange stream.
+function initSaveIndicator(onSaveStateChange) {
+  const indicator = document.getElementById("save-indicator");
+  let resetTimer = null;
+  onSaveStateChange((state) => {
+    indicator.dataset.state = state;
+    if (state === "saved") {
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => { indicator.dataset.state = "idle"; }, 1800);
+    }
+  });
+}
+
+function qs(sel, root = document) { return root.querySelector(sel); }
+function qsa(sel, root = document) { return Array.from(root.querySelectorAll(sel)); }
+async function dashboardRender(container, navigate) {
+  const [active, workouts, programState] = await Promise.all([
+    storage.getActiveWorkout(),
+    storage.getWorkouts(),
+    storage.getProgramState(),
+  ]);
+
+  const suggested = nextSuggested(programState.lastCompletedType);
+  const loggedWorkouts = workouts.filter((w) => w.status !== "abandoned");
+  const streak = computeStreak(workouts);
+  const totalVolume = workouts.reduce((sum, w) => sum + workoutVolume(w), 0);
+  const totalCardioSessions = workouts.reduce((sum, w) => {
+    const pre = w.cardio?.pre?.status === "completed" ? 1 : 0;
+    const post = w.cardio?.post?.status === "completed" ? 1 : 0;
+    return sum + pre + post;
+  }, 0);
+
+  let html = "";
+
+  if (active) {
+    const { completed, programmed } = countCompletedSets(active);
+    html += `
+      <div class="resume-banner">
+        <h3>Resume Workout</h3>
+        <p>${PROGRAM[active.type].label} · started ${formatTime(active.startedAt)} · ${completed}/${programmed} sets logged</p>
+        <button class="btn btn-primary" data-act="resume">Resume</button>
+      </div>`;
+  } else {
+    html += `
+      <div class="hero-card">
+        <div class="hero-eyebrow">Today's Session</div>
+        <div class="hero-title">${PROGRAM[suggested].label}</div>
+        <div class="hero-sub">Suggested next in your Upper → Lower cycle. You can start either workout manually at any time.</div>
+        <div class="hero-actions">
+          <button class="btn btn-primary" data-act="start-suggested" data-type="${suggested}">Start ${PROGRAM[suggested].label}</button>
+          <button class="btn btn-ghost" data-act="pick-workout">Choose</button>
+        </div>
+      </div>`;
+  }
+
+  html += `
+    <div class="stat-grid">
+      <div class="stat-box"><div class="stat-value">${loggedWorkouts.length}</div><div class="stat-label">Total workouts</div></div>
+      <div class="stat-box"><div class="stat-value">${streak}</div><div class="stat-label">Day streak</div></div>
+      <div class="stat-box"><div class="stat-value">${roundTo(totalVolume, 0) ?? 0}</div><div class="stat-label">Total volume (kg)</div></div>
+      <div class="stat-box"><div class="stat-value">${totalCardioSessions}</div><div class="stat-label">Cardio sessions</div></div>
+    </div>
+  `;
+
+  // Recent workouts
+  html += `<div class="section-title"><h2>Recent Workouts</h2><button class="link-btn" data-act="see-history">See all</button></div>`;
+  if (workouts.length === 0) {
+    html += `<div class="empty-state"><span class="glyph">◆</span><h3>No workouts yet</h3><p>Start your first Upper or Lower workout to begin tracking your progress.</p></div>`;
+  } else {
+    html += `<div class="card">` + workouts.slice(0, 5).map((w, i) => {
+      const { completed, programmed } = countCompletedSets(w);
+      return `
+        <div class="history-item" data-act="open-workout" data-id="${w.id}" style="cursor:pointer;">
+          <div class="h-index">${String(i + 1).padStart(2, "0")}</div>
+          <div class="h-body">
+            <div class="h-title">${PROGRAM[w.type].label} <span class="badge ${w.status === "completed" ? "badge-positive" : w.status === "partial" ? "badge-warn" : ""}">${w.status}</span></div>
+            <div class="h-meta">${formatDateShort(w.startedAt)} · ${completed}/${programmed} sets</div>
+          </div>
+          <div class="h-chevron">›</div>
+        </div>`;
+    }).join("") + `</div>`;
+  }
+
+  container.innerHTML = html;
+
+  qs('[data-act="resume"]', container)?.addEventListener("click", () => navigate("workout-active"));
+  qs('[data-act="start-suggested"]', container)?.addEventListener("click", async (e) => {
+    await startNewWorkout(e.currentTarget.dataset.type);
+    navigate("workout-active");
+  });
+  qs('[data-act="pick-workout"]', container)?.addEventListener("click", () => navigate("workout"));
+  qs('[data-act="see-history"]', container)?.addEventListener("click", () => navigate("history"));
+  qsa('[data-act="open-workout"]', container).forEach((el) => {
+    el.addEventListener("click", () => navigate("history-detail", { workoutId: el.dataset.id }));
+  });
+}
+
+const dashboard = { render: dashboardRender };
+let tickInterval = null;
+let cachedSettings = null;
+let cachedPreviousByExercise = {}; // exerciseId -> last completed entry (from history, excluding current active workout)
+
+function stopTicking() {
+  if (tickInterval) { clearInterval(tickInterval); tickInterval = null; }
+}
+
+function teardown() {
+  stopTicking();
+}
+
+// ---------------------------------------------------------------------------
+// Home: choose a workout, or resume one already in progress
+// ---------------------------------------------------------------------------
+
+async function renderWorkoutHome(container, navigate) {
+  teardown();
+  const [active, workouts, programState] = await Promise.all([
+    storage.getActiveWorkout(),
+    storage.getWorkouts(),
+    storage.getProgramState(),
+  ]);
+
+  const suggested = nextSuggested(programState.lastCompletedType);
+
+  let html = "";
+
+  if (active) {
+    const { completed, programmed } = countCompletedSets(active);
+    html += `
+      <div class="resume-banner">
+        <h3>Resume Workout</h3>
+        <p>${PROGRAM[active.type].label} · started ${formatTime(active.startedAt)} · ${completed}/${programmed} sets logged</p>
+        <div class="btn-row">
+          <button class="btn btn-primary" data-act="resume">Resume</button>
+          <button class="btn btn-danger" data-act="discard">Discard Workout</button>
+        </div>
+      </div>`;
+  }
+
+  html += `
+    <div class="section-title"><h2>Start a Workout</h2></div>
+    <div class="choice-grid">
+      <button class="choice-card" data-act="start" data-type="upper" ${active ? "disabled" : ""}>
+        <div class="choice-icon">◆</div>
+        <div class="choice-title">Upper</div>
+        <div class="choice-sets">${programTotalSets("upper")} programmed sets</div>
+        ${suggested === "upper" && !active ? `<span class="badge badge-positive">Suggested</span>` : ""}
+      </button>
+      <button class="choice-card" data-act="start" data-type="lower" ${active ? "disabled" : ""}>
+        <div class="choice-icon">◆</div>
+        <div class="choice-title">Lower</div>
+        <div class="choice-sets">${programTotalSets("lower")} programmed sets</div>
+        ${suggested === "lower" && !active ? `<span class="badge badge-positive">Suggested</span>` : ""}
+      </button>
+    </div>
+    <p class="text-faint" style="margin-top:14px;">Manually starting a workout out of sequence never breaks the ULU cycle — only completed workouts advance it.</p>
+  `;
+
+  container.innerHTML = html;
+
+  const resumeBtn = qs('[data-act="resume"]', container);
+  if (resumeBtn) resumeBtn.addEventListener("click", () => navigate("workout-active"));
+
+  const discardBtn = qs('[data-act="discard"]', container);
+  if (discardBtn) discardBtn.addEventListener("click", async () => {
+    const ok = await confirmModal({
+      title: "Discard this workout?",
+      body: "This will permanently remove the in-progress workout. Nothing will be saved to your history.",
+      confirmLabel: "Discard",
+      danger: true,
+    });
+    if (ok) {
+      await storage.deleteActiveWorkout();
+      toast("Workout discarded");
+      renderWorkoutHome(container, navigate);
+    }
+  });
+
+  qsa('[data-act="start"]', container).forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (active) return;
+      const type = btn.dataset.type;
+      await startNewWorkout(type);
+      navigate("workout-active");
+    });
+  });
+}
+
+async function startNewWorkout(type) {
+  const def = PROGRAM[type];
+  const exercises = def.exercises.map((e) => ({
+    exerciseId: e.id,
+    name: e.name,
+    unilateral: e.unilateral,
+    sets: Array.from({ length: e.sets }, (_, i) => baseSet(i, e.unilateral)),
+  }));
+
+  const workout = {
+    id: uid(),
+    type,
+    startedAt: nowISO(),
+    completedAt: null,
+    status: "active",
+    exercises,
+    cardio: {
+      pre: baseCardio(),
+      post: baseCardio(),
+    },
+    notes: "",
+  };
+
+  await storage.saveActiveWorkout(workout);
+}
+
+function baseSet(index, unilateral) {
+  return unilateral
+    ? { index, unilateral: true, leftWeightKg: null, leftReps: null, rightWeightKg: null, rightReps: null, weightUnit: null, rir: null, toFailure: false, completed: false, skipped: false, notes: "" }
+    : { index, unilateral: false, weightKg: null, reps: null, weightUnit: null, rir: null, toFailure: false, completed: false, skipped: false, notes: "" };
+}
+
+function baseCardio() {
+  return {
+    status: "idle", // idle | completed | skipped
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Active workout screen
+// ---------------------------------------------------------------------------
+
+async function renderActiveWorkout(container, navigate) {
+  teardown();
+  const active = await storage.getActiveWorkout();
+  if (!active) {
+    container.innerHTML = `<div class="empty-state"><span class="glyph">◆</span><h3>No workout in progress</h3><p>Start a workout to begin logging.</p></div>`;
+    return;
+  }
+  cachedSettings = await storage.getSettings();
+
+  // Pre-compute "previous performance" for every exercise, excluding this active session.
+  const history = await storage.getWorkouts();
+  cachedPreviousByExercise = {};
+  for (const entry of active.exercises) {
+    cachedPreviousByExercise[entry.exerciseId] = findPreviousEntry(history, entry.exerciseId);
+  }
+
+  paintActiveWorkout(container, active, navigate);
+}
+
+function findPreviousEntry(history, exerciseId) {
+  for (const w of history) {
+    if (w.status !== "completed" && w.status !== "partial") continue;
+    const entry = w.exercises.find((e) => e.exerciseId === exerciseId);
+    if (entry && entry.sets.some((s) => s.completed)) return entry;
+  }
+  return null;
+}
+
+function previousSetSummary(prevEntry, unilateral) {
+  if (!prevEntry) return null;
+  const completedSets = prevEntry.sets.filter((s) => s.completed);
+  if (!completedSets.length) return null;
+  if (unilateral) {
+    return completedSets.map((s) => {
+      const u = s.weightUnit || "kg";
+      const lw = displayWeight(s.leftWeightKg, u);
+      const rw = displayWeight(s.rightWeightKg, u);
+      return `L ${roundTo(lw) ?? "–"}${u}×${s.leftReps ?? "–"}  ·  R ${roundTo(rw) ?? "–"}${u}×${s.rightReps ?? "–"}`;
+    });
+  }
+  return completedSets.map((s) => {
+    const u = s.weightUnit || "kg";
+    return `${roundTo(displayWeight(s.weightKg, u)) ?? "–"}${u} × ${s.reps ?? "–"}`;
+  });
+}
+
+function paintActiveWorkout(container, workout, navigate) {
+  const def = PROGRAM[workout.type];
+  const { completed, skipped, programmed } = countCompletedSets(workout);
+  const pct = programmed ? Math.round(((completed + skipped) / programmed) * 100) : 0;
+
+  let html = `
+    <div class="workout-header">
+      <div>
+        <div class="eyebrow">${def.label} · in progress</div>
+        <h1 style="font-size:22px;">${def.label} Workout</h1>
+      </div>
+      <button class="btn btn-sm btn-ghost" data-act="finish">End Workout</button>
+    </div>
+    <div class="workout-progress-bar"><div class="workout-progress-fill" style="width:${pct}%"></div></div>
+    <div class="text-faint mb-16">${completed} completed · ${skipped} skipped · ${programmed} programmed sets</div>
+
+    ${renderCardioCard("pre", workout, "Pre-Workout Cardio")}
+  `;
+
+  for (const entry of workout.exercises) {
+    html += renderExerciseCard(entry, workout);
+  }
+
+  html += renderCardioCard("post", workout, "Post-Workout Cardio");
+
+  html += `
+    <div class="field" style="margin-top:20px;">
+      <label for="workout-notes">Workout Notes</label>
+      <textarea id="workout-notes" placeholder="Optional notes about this session…">${escapeHtml(workout.notes || "")}</textarea>
+    </div>
+    <button class="btn btn-primary" data-act="finish-bottom">End Workout</button>
+  `;
+
+  container.innerHTML = html;
+  wireActiveWorkoutEvents(container, workout, navigate);
+}
+
+function renderExerciseCard(entry, workout) {
+  const def = PROGRAM[workout.type].exercises.find((e) => e.id === entry.exerciseId);
+  const prev = cachedPreviousByExercise[entry.exerciseId];
+  const prevLines = previousSetSummary(prev, entry.unilateral);
+  const exerciseUnit = getExerciseUnit(cachedSettings, entry.exerciseId);
+
+  let setsHtml = "";
+  entry.sets.forEach((set, i) => {
+    setsHtml += renderSetRow(entry, set, i, exerciseUnit);
+  });
+
+  return `
+    <div class="card exercise-card" data-exercise="${entry.exerciseId}">
+      <div class="ex-head">
+        <div>
+          <div class="ex-name">${escapeHtml(entry.name)}</div>
+          <div class="ex-sub">
+            <span>${entry.sets.length} programmed set${entry.sets.length > 1 ? "s" : ""}</span>
+            ${entry.unilateral ? `<span class="badge badge-uni">Unilateral</span>` : ""}
+          </div>
+        </div>
+        <div class="toggle-row unit-toggle" data-exercise="${entry.exerciseId}" style="width:auto; flex-shrink:0;">
+          <button type="button" data-value="kg" class="${exerciseUnit === "kg" ? "active" : ""}">kg</button>
+          <button type="button" data-value="lb" class="${exerciseUnit === "lb" ? "active" : ""}">lb</button>
+        </div>
+      </div>
+      ${prevLines ? `<div class="ex-prev">LAST TIME<br>${prevLines.map(escapeHtml).join("<br>")}</div>` : `<div class="ex-prev text-faint">No previous data yet</div>`}
+      <div class="sets-list">${setsHtml}</div>
+      <div class="quick-row">
+        ${prev ? `<button class="chip-btn" data-act="use-prev-weight" data-exercise="${entry.exerciseId}">Use Previous Weight</button>` : ""}
+        ${prev ? `<button class="chip-btn" data-act="copy-prev-set" data-exercise="${entry.exerciseId}">Copy Previous Set</button>` : ""}
+      </div>
+    </div>
+  `;
+}
+
+function renderSetRow(entry, set, i, exerciseUnit) {
+  const rowClass = set.completed ? "completed" : set.skipped ? "skipped" : "";
+  const icon = set.completed ? "✓" : set.skipped ? "–" : "";
+  // A set that already has a value keeps the unit it was recorded in; a
+  // blank/never-touched set uses the exercise's current preferred unit.
+  const unit = set.weightUnit || exerciseUnit;
+
+  let inputs;
+  if (set.unilateral) {
+    const lw = set.leftWeightKg != null ? roundTo(displayWeight(set.leftWeightKg, unit)) : "";
+    const rw = set.rightWeightKg != null ? roundTo(displayWeight(set.rightWeightKg, unit)) : "";
+    inputs = `
+      <div class="set-col">
+        <div class="set-side-label">Left</div>
+        <div style="display:flex; gap:4px;">
+          <input type="number" inputmode="decimal" placeholder="${unit}" value="${lw}" data-field="leftWeightKg" data-exercise="${entry.exerciseId}" data-set="${i}">
+          <input type="number" inputmode="numeric" placeholder="reps" value="${set.leftReps ?? ""}" data-field="leftReps" data-exercise="${entry.exerciseId}" data-set="${i}">
+        </div>
+      </div>
+      <div class="set-col">
+        <div class="set-side-label">Right</div>
+        <div style="display:flex; gap:4px;">
+          <input type="number" inputmode="decimal" placeholder="${unit}" value="${rw}" data-field="rightWeightKg" data-exercise="${entry.exerciseId}" data-set="${i}">
+          <input type="number" inputmode="numeric" placeholder="reps" value="${set.rightReps ?? ""}" data-field="rightReps" data-exercise="${entry.exerciseId}" data-set="${i}">
+        </div>
+      </div>
+    `;
+  } else {
+    const w = set.weightKg != null ? roundTo(displayWeight(set.weightKg, unit)) : "";
+    inputs = `
+      <div class="set-col">
+        <input type="number" inputmode="decimal" placeholder="${unit}" value="${w}" data-field="weightKg" data-exercise="${entry.exerciseId}" data-set="${i}">
+      </div>
+      <div class="set-col">
+        <input type="number" inputmode="numeric" placeholder="reps" value="${set.reps ?? ""}" data-field="reps" data-exercise="${entry.exerciseId}" data-set="${i}">
+      </div>
+    `;
+  }
+
+  return `
+    <div class="set-row ${rowClass}" data-exercise="${entry.exerciseId}" data-set="${i}">
+      <div class="set-index">${i + 1}</div>
+      <div class="set-inputs">${inputs}</div>
+      <button class="set-complete-btn" data-act="toggle-complete" data-exercise="${entry.exerciseId}" data-set="${i}" aria-label="Mark set ${i + 1} complete">${icon}</button>
+    </div>
+    ${renderRirRow(entry.exerciseId, set, i)}
+  `;
+}
+
+function renderRirRow(exerciseId, set, i) {
+  const chips = RIR_OPTIONS.map((opt) => `
+    <button type="button" class="chip-btn rir-chip ${set.rir === opt.value ? "active" : ""}" data-act="set-rir" data-exercise="${exerciseId}" data-set="${i}" data-rir="${opt.value}">${escapeHtml(opt.label)}</button>
+  `).join("");
+
+  return `
+    <div class="rir-row" data-exercise="${exerciseId}" data-set="${i}">
+      <span class="rir-label">RIR</span>
+      ${chips}
+      <button type="button" class="chip-btn failure-chip ${set.toFailure ? "active" : ""}" data-act="toggle-failure" data-exercise="${exerciseId}" data-set="${i}">To Failure</button>
+    </div>
+  `;
+}
+
+function renderCardioCard(phase, workout, title) {
+  const c = workout.cardio[phase];
+  const statusBadge = c.status === "completed" ? `<span class="badge badge-positive">Completed</span>`
+    : c.status === "skipped" ? `<span class="badge">Skipped</span>` : "";
+
+  return `
+    <div class="card cardio-card" data-cardio="${phase}">
+      <div class="flex-between">
+        <div class="eyebrow">${title.toUpperCase()}</div>
+        ${statusBadge}
+      </div>
+      <div class="btn-row" style="margin-top:12px;">
+        <button class="btn ${c.status === "completed" ? "btn-primary" : ""}" data-act="cardio-complete" data-phase="${phase}">
+          ${c.status === "completed" ? "✓ Done" : "Mark Done"}
+        </button>
+        <button class="btn btn-ghost btn-sm" data-act="cardio-skip" data-phase="${phase}" style="flex:0 0 auto;">
+          ${c.status === "skipped" ? "Skipped" : "Skip"}
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+// ---------------------------------------------------------------------------
+// Event wiring
+// ---------------------------------------------------------------------------
+
+function wireActiveWorkoutEvents(container, workout, navigate) {
+  // Number inputs — save on change (blur / enter), no full rerender to preserve focus elsewhere.
+  qsa('input[data-field]', container).forEach((input) => {
+    input.addEventListener("change", () => {
+      const { field, exercise, set } = input.dataset;
+      const entry = workout.exercises.find((e) => e.exerciseId === exercise);
+      const s = entry.sets[Number(set)];
+      const raw = input.value === "" ? null : Number(input.value);
+
+      if (field === "weightKg" || field === "leftWeightKg" || field === "rightWeightKg") {
+        const effectiveUnit = s.weightUnit || getExerciseUnit(cachedSettings, exercise);
+        s[field] = raw == null ? null : toStorageWeight(raw, effectiveUnit);
+        if (raw != null) s.weightUnit = effectiveUnit;
+      } else {
+        s[field] = raw;
+      }
+      storage.saveActiveWorkout(workout);
+    });
+  });
+
+  // Per-exercise unit preference toggle
+  qsa('.unit-toggle', container).forEach((row) => {
+    qsa("button", row).forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const exerciseId = row.dataset.exercise;
+        const value = btn.dataset.value;
+        const current = cachedSettings.exerciseUnits || {};
+        cachedSettings.exerciseUnits = { ...current, [exerciseId]: value };
+        await storage.saveSettings({ exerciseUnits: cachedSettings.exerciseUnits });
+        const entry = workout.exercises.find((e) => e.exerciseId === exerciseId);
+        const card = qs(`.exercise-card[data-exercise="${exerciseId}"]`, container);
+        if (card) card.outerHTML = renderExerciseCard(entry, workout);
+        rewireExerciseCard(container, workout, exerciseId);
+      });
+    });
+  });
+
+  // RIR chips and failure toggle
+  qsa('[data-act="set-rir"]', container).forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const { exercise, set, rir } = btn.dataset;
+      const entry = workout.exercises.find((e) => e.exerciseId === exercise);
+      const s = entry.sets[Number(set)];
+      s.rir = s.rir === rir ? null : rir;
+      storage.saveActiveWorkout(workout);
+      updateRirRowUI(container, exercise, Number(set), s);
+    });
+  });
+  qsa('[data-act="toggle-failure"]', container).forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const { exercise, set } = btn.dataset;
+      const entry = workout.exercises.find((e) => e.exerciseId === exercise);
+      const s = entry.sets[Number(set)];
+      s.toFailure = !s.toFailure;
+      storage.saveActiveWorkout(workout);
+      updateRirRowUI(container, exercise, Number(set), s);
+    });
+  });
+
+  // Toggle set completion
+  qsa('[data-act="toggle-complete"]', container).forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const { exercise, set } = btn.dataset;
+      const entry = workout.exercises.find((e) => e.exerciseId === exercise);
+      const s = entry.sets[Number(set)];
+
+      if (!s.completed && !s.skipped) {
+        s.completed = true;
+      } else if (s.completed) {
+        s.completed = false;
+      }
+      updateSetRowUI(container, entry.exerciseId, Number(set), s);
+      storage.saveActiveWorkout(workout);
+      updateProgressUI(container, workout);
+    });
+    // long-press-free alt: allow marking skipped via a second control (double click / right side) —
+    // implemented as a small affordance: clicking the set index cycles through skip state.
+  });
+
+  qsa('.set-index', container).forEach((idx) => {
+    idx.style.cursor = "pointer";
+    idx.title = "Tap to mark skipped";
+    idx.addEventListener("click", () => {
+      const row = idx.closest(".set-row");
+      const exercise = row.dataset.exercise, set = Number(row.dataset.set);
+      const entry = workout.exercises.find((e) => e.exerciseId === exercise);
+      const s = entry.sets[set];
+      if (s.skipped) { s.skipped = false; }
+      else { s.skipped = true; s.completed = false; }
+      updateSetRowUI(container, exercise, set, s);
+      storage.saveActiveWorkout(workout);
+      updateProgressUI(container, workout);
+    });
+  });
+
+  // Use previous weight / copy previous set
+  qsa('[data-act="use-prev-weight"]', container).forEach((btn) => {
+    btn.addEventListener("click", () => applyPrevious(container, workout, btn.dataset.exercise, "weight"));
+  });
+  qsa('[data-act="copy-prev-set"]', container).forEach((btn) => {
+    btn.addEventListener("click", () => applyPrevious(container, workout, btn.dataset.exercise, "full"));
+  });
+
+  // Cardio controls
+  qsa('[data-act="cardio-complete"]', container).forEach((btn) => btn.addEventListener("click", () => cardioAction(container, workout, btn.dataset.phase, "complete")));
+  qsa('[data-act="cardio-skip"]', container).forEach((btn) => btn.addEventListener("click", () => cardioAction(container, workout, btn.dataset.phase, "skip")));
+
+  const notes = qs("#workout-notes", container);
+  if (notes) notes.addEventListener("change", () => { workout.notes = notes.value; storage.saveActiveWorkout(workout); });
+
+  qs('[data-act="finish"]', container)?.addEventListener("click", () => finishWorkout(container, workout, navigate));
+  qs('[data-act="finish-bottom"]', container)?.addEventListener("click", () => finishWorkout(container, workout, navigate));
+}
+
+function updateSetRowUI(container, exerciseId, setIndex, set) {
+  const row = qs(`.set-row[data-exercise="${exerciseId}"][data-set="${setIndex}"]`, container);
+  if (!row) return;
+  row.classList.toggle("completed", !!set.completed);
+  row.classList.toggle("skipped", !!set.skipped);
+  const btn = qs('[data-act="toggle-complete"]', row);
+  btn.textContent = set.completed ? "✓" : set.skipped ? "–" : "";
+}
+
+function updateRirRowUI(container, exerciseId, setIndex, set) {
+  const row = qs(`.rir-row[data-exercise="${exerciseId}"][data-set="${setIndex}"]`, container);
+  if (!row) return;
+  qsa('[data-act="set-rir"]', row).forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.rir === set.rir);
+  });
+  const failureBtn = qs('[data-act="toggle-failure"]', row);
+  if (failureBtn) failureBtn.classList.toggle("active", !!set.toFailure);
+}
+
+function updateProgressUI(container, workout) {
+  const { completed, skipped, programmed } = countCompletedSets(workout);
+  const pct = programmed ? Math.round(((completed + skipped) / programmed) * 100) : 0;
+  const fill = qs(".workout-progress-fill", container);
+  if (fill) fill.style.width = pct + "%";
+  const label = qs(".workout-progress-bar", container)?.nextElementSibling;
+  if (label) label.textContent = `${completed} completed · ${skipped} skipped · ${programmed} programmed sets`;
+}
+
+function applyPrevious(container, workout, exerciseId, mode) {
+  const prev = cachedPreviousByExercise[exerciseId];
+  if (!prev) return;
+  const entry = workout.exercises.find((e) => e.exerciseId === exerciseId);
+  const completedPrevSets = prev.sets.filter((s) => s.completed);
+  if (!completedPrevSets.length) return;
+  const last = completedPrevSets[completedPrevSets.length - 1];
+  const currentUnit = getExerciseUnit(cachedSettings, exerciseId);
+
+  entry.sets.forEach((s, i) => {
+    const src = mode === "full" ? (completedPrevSets[i] || last) : last;
+    if (s.unilateral) {
+      s.leftWeightKg = src.leftWeightKg ?? s.leftWeightKg;
+      s.rightWeightKg = src.rightWeightKg ?? s.rightWeightKg;
+      if (mode === "full") { s.leftReps = src.leftReps ?? s.leftReps; s.rightReps = src.rightReps ?? s.rightReps; }
+    } else {
+      s.weightKg = src.weightKg ?? s.weightKg;
+      if (mode === "full") s.reps = src.reps ?? s.reps;
+    }
+    // A freshly-copied value is a new entry made right now, so it uses the
+    // exercise's current preferred unit rather than the source set's unit.
+    s.weightUnit = currentUnit;
+  });
+
+  storage.saveActiveWorkout(workout);
+  // Re-render just this exercise card to reflect the new values in the inputs.
+  const card = qs(`.exercise-card[data-exercise="${exerciseId}"]`, container);
+  if (card) card.outerHTML = renderExerciseCard(entry, workout);
+  rewireExerciseCard(container, workout, exerciseId);
+  toast(mode === "full" ? "Copied previous set" : "Applied previous weight");
+}
+
+function rewireExerciseCard(container, workout, exerciseId) {
+  const card = qs(`.exercise-card[data-exercise="${exerciseId}"]`, container);
+  if (!card) return;
+  qsa('input[data-field]', card).forEach((input) => {
+    input.addEventListener("change", () => {
+      const { field, exercise, set } = input.dataset;
+      const entry = workout.exercises.find((e) => e.exerciseId === exercise);
+      const s = entry.sets[Number(set)];
+      const raw = input.value === "" ? null : Number(input.value);
+      if (field.toLowerCase().includes("weight")) {
+        const effectiveUnit = s.weightUnit || getExerciseUnit(cachedSettings, exercise);
+        s[field] = raw == null ? null : toStorageWeight(raw, effectiveUnit);
+        if (raw != null) s.weightUnit = effectiveUnit;
+      } else {
+        s[field] = raw;
+      }
+      storage.saveActiveWorkout(workout);
+    });
+  });
+  qsa('.unit-toggle', card).forEach((row) => {
+    qsa("button", row).forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const value = btn.dataset.value;
+        const current = cachedSettings.exerciseUnits || {};
+        cachedSettings.exerciseUnits = { ...current, [exerciseId]: value };
+        await storage.saveSettings({ exerciseUnits: cachedSettings.exerciseUnits });
+        const entry = workout.exercises.find((e) => e.exerciseId === exerciseId);
+        const freshCard = qs(`.exercise-card[data-exercise="${exerciseId}"]`, container);
+        if (freshCard) freshCard.outerHTML = renderExerciseCard(entry, workout);
+        rewireExerciseCard(container, workout, exerciseId);
+      });
+    });
+  });
+  qsa('[data-act="set-rir"]', card).forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const { exercise, set, rir } = btn.dataset;
+      const entry = workout.exercises.find((e) => e.exerciseId === exercise);
+      const s = entry.sets[Number(set)];
+      s.rir = s.rir === rir ? null : rir;
+      storage.saveActiveWorkout(workout);
+      updateRirRowUI(container, exercise, Number(set), s);
+    });
+  });
+  qsa('[data-act="toggle-failure"]', card).forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const { exercise, set } = btn.dataset;
+      const entry = workout.exercises.find((e) => e.exerciseId === exercise);
+      const s = entry.sets[Number(set)];
+      s.toFailure = !s.toFailure;
+      storage.saveActiveWorkout(workout);
+      updateRirRowUI(container, exercise, Number(set), s);
+    });
+  });
+  qsa('[data-act="toggle-complete"]', card).forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const { exercise, set } = btn.dataset;
+      const entry = workout.exercises.find((e) => e.exerciseId === exercise);
+      const s = entry.sets[Number(set)];
+      if (!s.completed && !s.skipped) s.completed = true; else if (s.completed) s.completed = false;
+      updateSetRowUI(container, entry.exerciseId, Number(set), s);
+      storage.saveActiveWorkout(workout);
+      updateProgressUI(container, workout);
+    });
+  });
+  qsa('.set-index', card).forEach((idx) => {
+    idx.addEventListener("click", () => {
+      const row = idx.closest(".set-row");
+      const exercise = row.dataset.exercise, set = Number(row.dataset.set);
+      const entry = workout.exercises.find((e) => e.exerciseId === exercise);
+      const s = entry.sets[set];
+      if (s.skipped) s.skipped = false; else { s.skipped = true; s.completed = false; }
+      updateSetRowUI(container, exercise, set, s);
+      storage.saveActiveWorkout(workout);
+      updateProgressUI(container, workout);
+    });
+  });
+  qsa('[data-act="use-prev-weight"]', card).forEach((btn) => btn.addEventListener("click", () => applyPrevious(container, workout, exerciseId, "weight")));
+  qsa('[data-act="copy-prev-set"]', card).forEach((btn) => btn.addEventListener("click", () => applyPrevious(container, workout, exerciseId, "full")));
+}
+
+function cardioAction(container, workout, phase, action) {
+  const c = workout.cardio[phase];
+  if (action === "complete") {
+    c.status = c.status === "completed" ? "idle" : "completed";
+  } else if (action === "skip") {
+    c.status = c.status === "skipped" ? "idle" : "skipped";
+  }
+  storage.saveActiveWorkout(workout);
+  const card = qs(`[data-cardio="${phase}"]`, container);
+  if (card) {
+    const title = phase === "pre" ? "Pre-Workout Cardio" : "Post-Workout Cardio";
+    card.outerHTML = renderCardioCard(phase, workout, title);
+    rewireCardioCard(container, workout, phase);
+  }
+}
+
+function rewireCardioCard(container, workout, phase) {
+  const card = qs(`[data-cardio="${phase}"]`, container);
+  if (!card) return;
+  qsa('[data-act="cardio-complete"]', card).forEach((btn) => btn.addEventListener("click", () => cardioAction(container, workout, phase, "complete")));
+  qsa('[data-act="cardio-skip"]', card).forEach((btn) => btn.addEventListener("click", () => cardioAction(container, workout, phase, "skip")));
+}
+
+async function finishWorkout(container, workout, navigate) {
+  const { completed, programmed } = countCompletedSets(workout);
+  if (completed < programmed) {
+    const ok = await confirmModal({
+      title: "End workout now?",
+      body: `You've completed ${completed} of ${programmed} programmed sets. Ending now will save this as a partial workout — you can still edit it later from History.`,
+      confirmLabel: "End Workout",
+    });
+    if (!ok) return;
+  }
+
+  workout.status = computeWorkoutStatus(workout);
+  workout.completedAt = nowISO();
+  await storage.saveWorkout(workout);
+  await storage.deleteActiveWorkout();
+
+  navigate("workout-summary", { workoutId: workout.id });
+}
+
+// ---------------------------------------------------------------------------
+// Summary screen
+// ---------------------------------------------------------------------------
+
+async function renderWorkoutSummary(container, navigate, params) {
+  teardown();
+  const workout = await storage.getWorkout(params.workoutId);
+  if (!workout) { navigate("dashboard"); return; }
+
+  const def = PROGRAM[workout.type];
+  const { completed, programmed } = countCompletedSets(workout);
+  const volume = workoutVolume(workout);
+  const durationMin = workout.completedAt ? Math.round((new Date(workout.completedAt) - new Date(workout.startedAt)) / 60000) : null;
+
+  const preCardio = workout.cardio.pre, postCardio = workout.cardio.post;
+  const cardioDoneCount = (preCardio.status === "completed" ? 1 : 0) + (postCardio.status === "completed" ? 1 : 0);
+
+  container.innerHTML = `
+    <div class="summary-hero">
+      <div class="seal">✦</div>
+      <h1>Workout Complete</h1>
+      <div class="summary-type">${def.label} · ${workout.status}</div>
+    </div>
+
+    <div class="stat-grid mb-16">
+      <div class="stat-box"><div class="stat-value">${completed}/${programmed}</div><div class="stat-label">Sets completed</div></div>
+      <div class="stat-box"><div class="stat-value">${roundTo(volume, 0) ?? 0}</div><div class="stat-label">Total volume (kg)</div></div>
+      <div class="stat-box"><div class="stat-value">${cardioDoneCount}/2</div><div class="stat-label">Cardio done</div></div>
+      <div class="stat-box"><div class="stat-value">${durationMin != null ? durationMin : "–"}</div><div class="stat-label">Workout time (min)</div></div>
+    </div>
+
+    <div class="card">
+      <div class="eyebrow" style="margin-bottom:8px;">Cardio</div>
+      <div class="flex-between"><span class="text-dim">Pre-workout</span><span>${preCardio.status === "completed" ? "✓ Done" : preCardio.status === "skipped" ? "Skipped" : "Not logged"}</span></div>
+      <div class="flex-between" style="margin-top:6px;"><span class="text-dim">Post-workout</span><span>${postCardio.status === "completed" ? "✓ Done" : postCardio.status === "skipped" ? "Skipped" : "Not logged"}</span></div>
+    </div>
+
+    <div class="btn-row" style="margin-top:18px;">
+      <button class="btn btn-ghost" data-act="view-details">View Details</button>
+      <button class="btn btn-primary" data-act="done">Done</button>
+    </div>
+  `;
+
+  qs('[data-act="done"]', container).addEventListener("click", () => navigate("dashboard"));
+  qs('[data-act="view-details"]', container).addEventListener("click", () => navigate("history-detail", { workoutId: workout.id }));
+}
+
+const workout = { renderWorkoutHome, startNewWorkout, renderActiveWorkout, renderWorkoutSummary, teardown };
+async function historyRenderList(container, navigate) {
+  const workouts = await storage.getWorkouts();
+
+  if (workouts.length === 0) {
+    container.innerHTML = `<div class="empty-state"><span class="glyph">☰</span><h3>No workouts yet</h3><p>Start your first Upper or Lower workout to begin tracking your progress.</p></div>`;
+    return;
+  }
+
+  // Group by month for a ledger-like feel.
+  const groups = new Map();
+  for (const w of workouts) {
+    const d = new Date(w.startedAt);
+    const key = d.toLocaleDateString(undefined, { year: "numeric", month: "long" });
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(w);
+  }
+
+  let html = "";
+  for (const [monthLabel, list] of groups) {
+    html += `<div class="section-title"><h2>${escapeHtml(monthLabel)}</h2></div><div class="card">`;
+    html += list.map((w, i) => {
+      const { completed, programmed } = countCompletedSets(w);
+      const cardioDone = (w.cardio?.pre?.status === "completed" ? 1 : 0) + (w.cardio?.post?.status === "completed" ? 1 : 0);
+      return `
+        <div class="history-item" data-id="${w.id}" style="cursor:pointer;">
+          <div class="h-index">${formatDateShort(w.startedAt)}</div>
+          <div class="h-body">
+            <div class="h-title">${PROGRAM[w.type].label} <span class="badge ${w.status === "completed" ? "badge-positive" : w.status === "partial" ? "badge-warn" : ""}">${w.status}</span></div>
+            <div class="h-meta">${completed}/${programmed} sets${cardioDone ? ` · cardio ${cardioDone}/2` : ""}</div>
+          </div>
+          <div class="h-chevron">›</div>
+        </div>`;
+    }).join("");
+    html += `</div>`;
+  }
+
+  container.innerHTML = html;
+  qsa(".history-item", container).forEach((el) => {
+    el.addEventListener("click", () => navigate("history-detail", { workoutId: el.dataset.id }));
+  });
+}
+
+async function historyRenderDetail(container, navigate, params, { editMode = false } = {}) {
+  const workout = await storage.getWorkout(params.workoutId);
+  if (!workout) {
+    container.innerHTML = `<div class="empty-state"><h3>Workout not found</h3><p>It may have been deleted.</p></div>`;
+    return;
+  }
+  const settings = await storage.getSettings();
+  const { completed, programmed, skipped } = countCompletedSets(workout);
+  const volume = workoutVolume(workout);
+  const durationMin = workout.completedAt ? Math.round((new Date(workout.completedAt) - new Date(workout.startedAt)) / 60000) : null;
+
+  let html = `
+    <button class="link-btn" data-act="back">‹ History</button>
+    <div class="flex-between" style="margin-top:10px;">
+      <div>
+        <div class="eyebrow">${formatDate(workout.startedAt)}</div>
+        <h1 style="font-size:22px;">${PROGRAM[workout.type].label} Workout</h1>
+      </div>
+      <span class="badge ${workout.status === "completed" ? "badge-positive" : workout.status === "partial" ? "badge-warn" : ""}">${workout.status}</span>
+    </div>
+
+    <div class="stat-grid" style="margin-top:14px;">
+      <div class="stat-box"><div class="stat-value">${completed}/${programmed}</div><div class="stat-label">Sets completed</div></div>
+      <div class="stat-box"><div class="stat-value">${roundTo(volume, 0) ?? 0}</div><div class="stat-label">Volume (kg)</div></div>
+      <div class="stat-box"><div class="stat-value">${durationMin ?? "–"}</div><div class="stat-label">Duration (min)</div></div>
+      <div class="stat-box"><div class="stat-value">${skipped}</div><div class="stat-label">Skipped sets</div></div>
+    </div>
+
+    <div class="btn-row" style="margin:16px 0;">
+      <button class="btn ${editMode ? "btn-primary" : ""}" data-act="toggle-edit">${editMode ? "Done Editing" : "Edit Workout"}</button>
+      <button class="btn btn-danger" data-act="delete">Delete</button>
+    </div>
+  `;
+
+  for (const entry of workout.exercises) {
+    html += `<div class="card exercise-card">
+      <div class="ex-head">
+        <div>
+          <div class="ex-name">${escapeHtml(entry.name)}</div>
+          <div class="ex-sub">${entry.unilateral ? `<span class="badge badge-uni">Unilateral</span>` : ""}</div>
+        </div>
+      </div>
+      <div class="sets-list">`;
+    entry.sets.forEach((set, i) => {
+      html += renderHistSetRow(entry, set, i, settings, editMode);
+    });
+    html += `</div></div>`;
+  }
+
+  html += renderHistCardio("pre", workout, "Pre-Workout Cardio", settings, editMode);
+  html += renderHistCardio("post", workout, "Post-Workout Cardio", settings, editMode);
+
+  html += `
+    <div class="field">
+      <label>Notes</label>
+      ${editMode
+        ? `<textarea id="hist-notes">${escapeHtml(workout.notes || "")}</textarea>`
+        : `<p class="text-dim" style="font-size:13.5px;">${workout.notes ? escapeHtml(workout.notes) : "No notes."}</p>`}
+    </div>
+  `;
+
+  container.innerHTML = html;
+
+  qs('[data-act="back"]', container).addEventListener("click", () => navigate("history"));
+  qs('[data-act="toggle-edit"]', container).addEventListener("click", () => historyRenderDetail(container, navigate, params, { editMode: !editMode }));
+  qs('[data-act="delete"]', container).addEventListener("click", async () => {
+    const ok = await confirmModal({
+      title: "Delete this workout?",
+      body: "Deleting this workout may change your PRs, volume, exercise history, charts, and streak.",
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (ok) {
+      const snapshot = workout;
+      await storage.deleteWorkout(workout.id);
+      toast("Workout deleted", {
+        undo: async () => { await storage.saveWorkout(snapshot); navigate("history-detail", { workoutId: snapshot.id }); },
+      });
+      navigate("history");
+    }
+  });
+
+  if (editMode) wireEditHandlers(container, workout, navigate, params);
+}
+
+function renderHistSetRow(entry, set, i, settings, editMode) {
+  const rowClass = set.completed ? "completed" : set.skipped ? "skipped" : "";
+  const icon = set.completed ? "✓" : set.skipped ? "–" : "";
+  // Historical sets always display/edit in the unit they were originally
+  // recorded with — never the exercise's current preference.
+  const unit = set.weightUnit || "kg";
+
+  if (!editMode) {
+    let text;
+    if (set.unilateral) {
+      const lw = set.leftWeightKg != null ? roundTo(displayWeight(set.leftWeightKg, unit)) : "–";
+      const rw = set.rightWeightKg != null ? roundTo(displayWeight(set.rightWeightKg, unit)) : "–";
+      text = `L ${lw}${unit}×${set.leftReps ?? "–"}  ·  R ${rw}${unit}×${set.rightReps ?? "–"}`;
+    } else {
+      const w = set.weightKg != null ? roundTo(displayWeight(set.weightKg, unit)) : "–";
+      text = `${w}${unit} × ${set.reps ?? "–"}`;
+    }
+    return `
+      <div class="set-row ${rowClass}">
+        <div class="set-index">${i + 1}</div>
+        <div class="set-inputs"><div class="set-col numeric" style="padding:9px 0;">${text}</div></div>
+        <div class="set-complete-btn" style="pointer-events:none;">${icon}</div>
+      </div>
+      ${renderHistRirInfo(set)}`;
+  }
+
+  let inputs;
+  if (set.unilateral) {
+    const lw = set.leftWeightKg != null ? roundTo(displayWeight(set.leftWeightKg, unit)) : "";
+    const rw = set.rightWeightKg != null ? roundTo(displayWeight(set.rightWeightKg, unit)) : "";
+    inputs = `
+      <div class="set-col">
+        <div class="set-side-label">Left</div>
+        <div style="display:flex; gap:4px;">
+          <input type="number" inputmode="decimal" placeholder="${unit}" value="${lw}" data-field="leftWeightKg" data-set="${i}">
+          <input type="number" inputmode="numeric" placeholder="reps" value="${set.leftReps ?? ""}" data-field="leftReps" data-set="${i}">
+        </div>
+      </div>
+      <div class="set-col">
+        <div class="set-side-label">Right</div>
+        <div style="display:flex; gap:4px;">
+          <input type="number" inputmode="decimal" placeholder="${unit}" value="${rw}" data-field="rightWeightKg" data-set="${i}">
+          <input type="number" inputmode="numeric" placeholder="reps" value="${set.rightReps ?? ""}" data-field="rightReps" data-set="${i}">
+        </div>
+      </div>`;
+  } else {
+    const w = set.weightKg != null ? roundTo(displayWeight(set.weightKg, unit)) : "";
+    inputs = `
+      <div class="set-col"><input type="number" inputmode="decimal" placeholder="${unit}" value="${w}" data-field="weightKg" data-set="${i}"></div>
+      <div class="set-col"><input type="number" inputmode="numeric" placeholder="reps" value="${set.reps ?? ""}" data-field="reps" data-set="${i}"></div>`;
+  }
+
+  return `
+    <div class="set-row ${rowClass}" data-set="${i}">
+      <div class="set-index" data-act="toggle-skip" data-set="${i}" style="cursor:pointer;">${i + 1}</div>
+      <div class="set-inputs">${inputs}</div>
+      <button class="set-complete-btn" data-act="toggle-complete" data-set="${i}">${icon}</button>
+    </div>
+    ${renderHistRirRow(set, i)}`;
+}
+
+function renderHistRirInfo(set) {
+  if (!set.rir && !set.toFailure) return "";
+  const rirLabel = RIR_OPTIONS.find((o) => o.value === set.rir)?.label;
+  const parts = [];
+  if (rirLabel) parts.push(`RIR ${rirLabel}`);
+  if (set.toFailure) parts.push("To Failure");
+  return `<div class="text-faint" style="padding-left:34px; margin-top:-6px; margin-bottom:6px;">${escapeHtml(parts.join(" · "))}</div>`;
+}
+
+function renderHistRirRow(set, i) {
+  const chips = RIR_OPTIONS.map((opt) => `
+    <button type="button" class="chip-btn rir-chip ${set.rir === opt.value ? "active" : ""}" data-act="hist-set-rir" data-set="${i}" data-rir="${opt.value}">${escapeHtml(opt.label)}</button>
+  `).join("");
+  return `
+    <div class="rir-row" data-set="${i}">
+      <span class="rir-label">RIR</span>
+      ${chips}
+      <button type="button" class="chip-btn failure-chip ${set.toFailure ? "active" : ""}" data-act="hist-toggle-failure" data-set="${i}">To Failure</button>
+    </div>
+  `;
+}
+
+function renderHistCardio(phase, workout, title, settings, editMode) {
+  const c = workout.cardio?.[phase];
+  if (!c) return "";
+
+  if (!editMode) {
+    if (c.status !== "completed" && c.status !== "skipped") return "";
+    return `
+      <div class="card">
+        <div class="eyebrow">${title.toUpperCase()}</div>
+        <div class="text-dim" style="margin-top:6px;">${c.status === "completed" ? "✓ Done" : "Skipped"}</div>
+      </div>`;
+  }
+
+  return `
+    <div class="card" data-cardio-edit="${phase}">
+      <div class="eyebrow" style="margin-bottom:8px;">${title.toUpperCase()}</div>
+      <div class="toggle-row">
+        <button type="button" data-cardio-status="completed" class="${c.status === "completed" ? "active" : ""}">Done</button>
+        <button type="button" data-cardio-status="skipped" class="${c.status === "skipped" ? "active" : ""}">Skipped</button>
+      </div>
+    </div>`;
+}
+
+function wireEditHandlers(container, workout, navigate, params) {
+  qsa('.exercise-card', container).forEach((card, cardIdx) => {
+    const entry = workout.exercises[cardIdx];
+
+    qsa('input[data-field]', card).forEach((input) => {
+      input.addEventListener("change", () => {
+        const { field, set } = input.dataset;
+        const s = entry.sets[Number(set)];
+        const raw = input.value === "" ? null : Number(input.value);
+        if (field.toLowerCase().includes("weight")) {
+          // Edits to an existing recorded set stay in the unit it was
+          // originally recorded with — never reinterpreted under today's
+          // exercise preference.
+          const unit = s.weightUnit || "kg";
+          s[field] = raw == null ? null : toStorageWeight(raw, unit);
+          if (raw != null && !s.weightUnit) s.weightUnit = unit;
+        } else {
+          s[field] = raw;
+        }
+        persistEdit(workout);
+      });
+    });
+
+    qsa('[data-act="toggle-complete"]', card).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const s = entry.sets[Number(btn.dataset.set)];
+        if (!s.completed && !s.skipped) s.completed = true; else if (s.completed) s.completed = false;
+        persistEdit(workout);
+        historyRenderDetail(container, navigate, params, { editMode: true });
+      });
+    });
+    qsa('[data-act="toggle-skip"]', card).forEach((el) => {
+      el.addEventListener("click", () => {
+        const s = entry.sets[Number(el.dataset.set)];
+        if (s.skipped) s.skipped = false; else { s.skipped = true; s.completed = false; }
+        persistEdit(workout);
+        historyRenderDetail(container, navigate, params, { editMode: true });
+      });
+    });
+    qsa('[data-act="hist-set-rir"]', card).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const s = entry.sets[Number(btn.dataset.set)];
+        s.rir = s.rir === btn.dataset.rir ? null : btn.dataset.rir;
+        persistEdit(workout);
+        historyRenderDetail(container, navigate, params, { editMode: true });
+      });
+    });
+    qsa('[data-act="hist-toggle-failure"]', card).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const s = entry.sets[Number(btn.dataset.set)];
+        s.toFailure = !s.toFailure;
+        persistEdit(workout);
+        historyRenderDetail(container, navigate, params, { editMode: true });
+      });
+    });
+  });
+
+  ["pre", "post"].forEach((phase) => {
+    const card = qs(`[data-cardio-edit="${phase}"]`, container);
+    if (!card) return;
+    qsa('[data-cardio-status]', card).forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const c = workout.cardio[phase];
+        c.status = btn.dataset.cardioStatus;
+        await persistEdit(workout);
+        historyRenderDetail(container, navigate, params, { editMode: true });
+      });
+    });
+  });
+
+  const notes = qs("#hist-notes", container);
+  if (notes) notes.addEventListener("change", () => { workout.notes = notes.value; persistEdit(workout); });
+}
+
+async function persistEdit(workout) {
+  await storage.updateWorkout(workout);
+}
+
+const historyModule = { renderList: historyRenderList, renderDetail: historyRenderDetail };
+async function exercisesRenderList(container, navigate, query = "") {
+  const defs = allExerciseDefs();
+  const workouts = await storage.getWorkouts();
+
+  const filtered = query
+    ? defs.filter((d) => d.name.toLowerCase().includes(query.toLowerCase()))
+    : defs;
+
+  const lastPerformed = {};
+  for (const w of workouts) {
+    for (const e of w.exercises) {
+      if (!lastPerformed[e.exerciseId] && e.sets.some((s) => s.completed)) {
+        lastPerformed[e.exerciseId] = w.startedAt;
+      }
+    }
+  }
+
+  container.innerHTML = `
+    <input class="search-input" id="ex-search" type="text" placeholder="Search exercises…" value="${escapeHtml(query)}">
+    <div class="card">
+      ${filtered.length === 0
+        ? `<div class="empty-state"><h3>No matches</h3><p>Try a different search term.</p></div>`
+        : filtered.map((d) => `
+          <div class="history-item" data-id="${d.id}" style="cursor:pointer;">
+            <div class="h-body">
+              <div class="h-title">${escapeHtml(d.name)} ${d.unilateral ? `<span class="badge badge-uni">Unilateral</span>` : ""} ${d.custom ? `<span class="badge">Custom</span>` : ""}</div>
+              <div class="h-meta">${d.sets} programmed set${d.sets > 1 ? "s" : ""}${lastPerformed[d.id] ? ` · last ${formatDateShort(lastPerformed[d.id])}` : ""}</div>
+            </div>
+            <div class="h-chevron">›</div>
+          </div>`).join("")}
+    </div>
+  `;
+
+  qs("#ex-search", container).addEventListener("input", (e) => {
+    exercisesRenderList(container, navigate, e.target.value);
+  });
+  qsa(".history-item", container).forEach((el) => {
+    el.addEventListener("click", () => navigate("exercise-detail", { exerciseId: el.dataset.id }));
+  });
+}
+
+async function exercisesRenderDetail(container, navigate, params) {
+  const def = findExerciseDef(params.exerciseId);
+  if (!def) {
+    container.innerHTML = `<div class="empty-state"><h3>Exercise not found</h3></div>`;
+    return;
+  }
+  const settings = await storage.getSettings();
+  const workouts = await storage.getWorkouts();
+  const preferredUnit = getExerciseUnit(settings, def.id);
+
+  // Build history of completed entries for this exercise, oldest -> newest.
+  const history = [];
+  for (const w of workouts.slice().reverse()) {
+    const entry = w.exercises.find((e) => e.exerciseId === def.id);
+    if (!entry) continue;
+    const hasCompleted = entry.sets.some((s) => s.completed);
+    if (!hasCompleted) continue;
+    history.push({ date: w.startedAt, workoutId: w.id, volume: exerciseVolume(entry), entry });
+  }
+
+  const trend = computeTrend(history);
+
+  let html = `
+    <button class="link-btn" data-act="back">‹ Exercises</button>
+    <h1 style="font-size:22px; margin-top:10px;">${escapeHtml(def.name)}</h1>
+    <div class="ex-sub" style="margin-top:6px; display:flex; gap:8px; align-items:center;">
+      <span class="text-faint">${def.sets} programmed sets</span>
+      ${def.unilateral ? `<span class="badge badge-uni">Unilateral</span>` : ""}
+      ${def.custom ? `<span class="badge">Custom</span>` : ""}
+    </div>
+
+    <div class="section-title"><h2>Preferred Unit</h2></div>
+    <div class="card">
+      <div class="toggle-row" id="ex-unit-toggle" style="max-width:220px;">
+        <button type="button" data-value="kg" class="${preferredUnit === "kg" ? "active" : ""}">kg</button>
+        <button type="button" data-value="lb" class="${preferredUnit === "lb" ? "active" : ""}">lb</button>
+      </div>
+      <p class="text-faint" style="margin:10px 0 0;">New sets for this exercise will default to this unit. Past sets keep the unit they were recorded with.</p>
+    </div>
+
+    <div class="section-title"><h2>Trend</h2></div>
+    <div class="card">
+      <span class="trend-tag" style="color:${trend.trend === "improving" ? "var(--c-positive)" : trend.trend === "declining" ? "var(--c-crimson-bright)" : "var(--c-off-dim)"}">${trend.label}</span>
+    </div>
+
+    ${history.length >= 2 ? `<div class="section-title"><h2>Volume Over Time (kg)</h2></div><div class="card chart-wrap">${sparkline(history)}</div>` : ""}
+
+    <div class="section-title"><h2>History</h2></div>
+  `;
+
+  if (history.length === 0) {
+    html += `<div class="empty-state"><span class="glyph">✦</span><h3>No history yet</h3><p>Complete this exercise in a workout to start tracking progress.</p></div>`;
+  } else {
+    html += `<div class="card">` + history.slice().reverse().map((h) => renderHistoryRow(h, def)).join("") + `</div>`;
+  }
+
+  container.innerHTML = html;
+  qs('[data-act="back"]', container).addEventListener("click", () => navigate("exercises"));
+  qsa('[data-act="open-workout"]', container).forEach((el) => {
+    el.addEventListener("click", () => navigate("history-detail", { workoutId: el.dataset.id }));
+  });
+
+  qsa("#ex-unit-toggle button", container).forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const value = btn.dataset.value;
+      const current = settings.exerciseUnits || {};
+      await storage.saveSettings({ exerciseUnits: { ...current, [def.id]: value } });
+      exercisesRenderDetail(container, navigate, params);
+    });
+  });
+}
+
+function renderHistoryRow(h, def) {
+  const lines = h.entry.sets.filter((s) => s.completed).map((s) => {
+    const unit = s.weightUnit || "kg";
+    if (def.unilateral) {
+      const lw = s.leftWeightKg != null ? roundTo(displayWeight(s.leftWeightKg, unit)) : "–";
+      const rw = s.rightWeightKg != null ? roundTo(displayWeight(s.rightWeightKg, unit)) : "–";
+      return `L ${lw}${unit}×${s.leftReps ?? "–"} · R ${rw}${unit}×${s.rightReps ?? "–"}`;
+    }
+    const w = s.weightKg != null ? roundTo(displayWeight(s.weightKg, unit)) : "–";
+    return `${w}${unit} × ${s.reps ?? "–"}`;
+  });
+  return `
+    <div class="history-item" data-act="open-workout" data-id="${h.workoutId}" style="cursor:pointer;">
+      <div class="h-index">${formatDateShort(h.date)}</div>
+      <div class="h-body">
+        <div class="h-title numeric" style="font-size:13px; font-weight:500;">${lines.join(" · ")}</div>
+      </div>
+      <div class="h-chevron">›</div>
+    </div>`;
+}
+
+function sparkline(history) {
+  // Volume is stored canonically in kg, so the sparkline always plots kg
+  // regardless of any exercise's display-unit preference.
+  const values = history.map((h) => h.volume);
+  const max = Math.max(...values, 1);
+  const min = Math.min(...values, 0);
+  const range = max - min || 1;
+  const w = 300, h = 100, pad = 8;
+  const step = values.length > 1 ? (w - pad * 2) / (values.length - 1) : 0;
+  const points = values.map((v, i) => {
+    const x = pad + i * step;
+    const y = h - pad - ((v - min) / range) * (h - pad * 2);
+    return `${x},${y}`;
+  });
+  const path = "M" + points.join(" L");
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+    <polyline points="${points.join(" ")}" fill="none" stroke="var(--c-crimson-bright)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    <path d="${path} L${w - pad},${h} L${pad},${h} Z" fill="var(--c-crimson)" opacity="0.12"/>
+  </svg>`;
+}
+
+const exercisesModule = { renderList: exercisesRenderList, renderDetail: exercisesRenderDetail };
+const MAX_BG_DIMENSION = 1600;
+const BG_JPEG_QUALITY = 0.8;
+
+async function settingsRender(container, navigate) {
+  const settings = await storage.getSettings();
+  const meta = await storage.getMeta();
+  const workouts = await storage.getWorkouts();
+  const hasData = workouts.length > 0;
+  const hasBackup = !!meta.lastBackupAt;
+
+  container.innerHTML = `
+    <h1 style="font-size:22px; margin-bottom:16px;">Settings</h1>
+
+    <div class="section-title"><h2>Appearance</h2></div>
+    <div class="card">
+      <div class="field">
+        <label>Theme</label>
+        <div class="toggle-row" id="theme-toggle">
+          <button data-value="dark" class="${settings.theme === "dark" ? "active" : ""}">Dark</button>
+          <button data-value="light" class="${settings.theme === "light" ? "active" : ""}">Light</button>
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:0;">
+        <label>Background</label>
+        ${settings.backgroundImage
+          ? `<img src="${settings.backgroundImage}" alt="Current background" style="width:100%; height:110px; object-fit:cover; border-radius: var(--radius-md); border:1px solid var(--c-hairline-strong); margin-bottom:10px;">`
+          : `<p class="text-faint" style="margin:0 0 10px;">No custom background set — using the default.</p>`}
+        <div class="btn-row">
+          <button class="btn" id="bg-choose-btn">Choose Image</button>
+          ${settings.backgroundImage ? `<button class="btn btn-danger" id="bg-remove-btn">Remove</button>` : ""}
+        </div>
+        <input type="file" id="bg-file" accept="image/*" style="display:none;">
+      </div>
+    </div>
+
+    <div class="section-title"><h2>Data</h2></div>
+    <div class="card">
+      <div class="flex-between">
+        <span class="text-dim" style="font-size:13.5px;">Last backup</span>
+        <span class="numeric" style="font-size:13.5px;">${hasBackup ? formatDate(meta.lastBackupAt) : "No backup created yet"}</span>
+      </div>
+      ${hasData && !hasBackup ? `<p class="text-faint" style="margin:10px 0 0;">You have unsaved training history. Consider exporting a backup.</p>` : ""}
+      <div class="btn-row" style="margin-top:14px;">
+        <button class="btn" id="export-btn">Export Backup</button>
+        <button class="btn" id="import-btn">Import Backup</button>
+      </div>
+      <input type="file" id="import-file" accept="application/json" style="display:none;">
+      <button class="btn btn-danger" id="reset-btn" style="margin-top:10px;">Reset All Data</button>
+    </div>
+
+    <div class="section-title"><h2>Program</h2></div>
+    <div class="card">
+      <button class="link-btn" id="program-overview-btn">View Program Overview</button>
+    </div>
+
+    <div class="section-title"><h2>About</h2></div>
+    <div class="card">
+      <p class="text-dim" style="font-size:13.5px; margin:0 0 8px;">Ledger v1 — a personal training log.</p>
+      <p class="text-faint" style="margin:0 0 6px;">Runs fully offline once loaded. All workout data is stored locally on this device using IndexedDB — nothing is sent to a server.</p>
+      <p class="text-faint" style="margin:0 0 6px;">JSON export/import is your backup and recovery system — use it whenever you switch devices or clear browser storage.</p>
+      <p class="text-faint" style="margin:0;">This app runs independently of any AI service. It was built with Claude's help, but nothing here calls Claude or any AI API — it works the same with or without an internet connection.</p>
+    </div>
+  `;
+
+  wireToggle(qs("#theme-toggle", container), async (value) => {
+    await storage.saveSettings({ theme: value });
+    applyTheme(value);
+  });
+
+  qs("#bg-choose-btn", container).addEventListener("click", () => qs("#bg-file", container).click());
+  qs("#bg-file", container).addEventListener("change", (e) => doSetBackground(e, container, navigate));
+  qs("#bg-remove-btn", container)?.addEventListener("click", async () => {
+    await storage.saveSettings({ backgroundImage: null });
+    applyBackground(null);
+    toast("Background removed");
+    settingsRender(container, navigate);
+  });
+
+  qs("#export-btn", container).addEventListener("click", () => doExport());
+  qs("#import-btn", container).addEventListener("click", () => qs("#import-file", container).click());
+  qs("#import-file", container).addEventListener("change", (e) => doImport(e, container, navigate));
+  qs("#reset-btn", container).addEventListener("click", () => doReset(container, navigate));
+  qs("#program-overview-btn", container).addEventListener("click", () => navigate("program-overview"));
+}
+
+function wireToggle(row, onChange) {
+  qsa("button", row).forEach((btn) => {
+    btn.addEventListener("click", () => {
+      qsa("button", row).forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      onChange(btn.dataset.value);
+    });
+  });
+}
+
+// Resizes/compresses an image file client-side before storing it, so a full
+// phone-camera photo doesn't bloat IndexedDB or the JSON backup export.
+function resizeImageFile(file, maxDim = MAX_BG_DIMENSION, quality = BG_JPEG_QUALITY) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        if (width >= height) { height = Math.round(height * (maxDim / width)); width = maxDim; }
+        else { width = Math.round(width * (maxDim / height)); height = maxDim; }
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, width, height);
+      URL.revokeObjectURL(objectUrl);
+      resolve(canvas.toDataURL("image/jpeg", quality));
+    };
+    img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error("Could not load that image.")); };
+    img.src = objectUrl;
+  });
+}
+
+async function doSetBackground(e, container, navigate) {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  try {
+    const dataUrl = await resizeImageFile(file);
+    await storage.saveSettings({ backgroundImage: dataUrl });
+    applyBackground(dataUrl);
+    toast("Background updated");
+    settingsRender(container, navigate);
+  } catch (err) {
+    toast("Couldn't use that image — try a different one");
+  }
+}
+
+async function doExport() {
+  const data = await storage.exportAllData();
+  const json = JSON.stringify(data, null, 2);
+  const blob = new Blob([json], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const date = nowISO().slice(0, 10);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `gym-tracker-backup-${date}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  await storage.markBackupComplete();
+  toast("Backup exported");
+}
+
+async function doImport(e, container, navigate) {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+
+  const ok = await confirmModal({
+    title: "Replace current data?",
+    body: "This backup will replace your current workout data. Make sure you have exported your current data first. Continue?",
+    confirmLabel: "Continue",
+    danger: true,
+  });
+  if (!ok) return;
+
+  try {
+    const text = await file.text();
+    const result = await storage.importAllData(text);
+    if (!result.ok) {
+      await confirmModal({ title: "Import failed", body: escapeHtml(result.errors.join(" ")), confirmLabel: "OK", cancelLabel: "Close" });
+      return;
+    }
+    applyCustomExercises(await storage.getCustomExercises());
+    toast("Backup restored");
+    settingsRender(container, navigate);
+  } catch (err) {
+    await confirmModal({ title: "Import failed", body: "The file could not be read. " + escapeHtml(err.message || ""), confirmLabel: "OK", cancelLabel: "Close" });
+  }
+}
+
+async function doReset(container, navigate) {
+  const first = await confirmModal({
+    title: "Reset all data?",
+    body: "This permanently deletes every workout, custom exercise, and setting on this device. This cannot be undone.",
+    confirmLabel: "Continue",
+    danger: true,
+  });
+  if (!first) return;
+  const second = await confirmModal({
+    title: "Are you sure?",
+    body: "Type nothing — just confirm again. All training history will be permanently erased.",
+    confirmLabel: "Erase Everything",
+    danger: true,
+  });
+  if (!second) return;
+
+  await storage.resetAllData();
+  applyBackground(null);
+  applyCustomExercises([]);
+  toast("All data has been reset");
+  settingsRender(container, navigate);
+}
+
+async function renderProgramOverview(container, navigate) {
+  const customExercises = await storage.getCustomExercises();
+  const customIds = new Set(customExercises.map((c) => c.id));
+
+  container.innerHTML = `
+    <button class="link-btn" data-act="back">‹ Settings</button>
+    <h1 style="font-size:22px; margin:10px 0 16px;">Program Overview</h1>
+    ${["upper", "lower"].map((key) => {
+      const def = PROGRAM[key];
+      return `
+        <div class="section-title"><h2>${def.label} — ${programTotalSets(key)} sets</h2></div>
+        <div class="card">
+          ${def.exercises.map((e) => `
+            <div class="flex-between" style="padding:8px 0; border-top:1px solid var(--c-hairline);">
+              <span>${escapeHtml(e.name)} ${e.unilateral ? `<span class="badge badge-uni" style="margin-left:6px;">Unilateral</span>` : ""} ${customIds.has(e.id) ? `<span class="badge" style="margin-left:6px;">Custom</span>` : ""}</span>
+              <span style="display:flex; align-items:center; gap:10px;">
+                <span class="numeric text-dim">${e.sets}×</span>
+                ${customIds.has(e.id) ? `<button class="link-btn" data-act="remove-custom" data-id="${e.id}" style="color:var(--c-crimson-bright); font-size:12px;">Remove</button>` : ""}
+              </span>
+            </div>`).join("")}
+        </div>`;
+    }).join("")}
+    <p class="text-faint" style="margin-bottom:22px;">The built-in program is defined in one place in the app's source code. Changing a set count there automatically updates future workouts — historical workouts always keep the sets actually performed.</p>
+
+    <div class="section-title"><h2>Add Custom Exercise</h2></div>
+    <div class="card">
+      <div class="field">
+        <label for="custom-ex-name">Exercise name</label>
+        <input type="text" id="custom-ex-name" placeholder="e.g. Cable Crossover">
+      </div>
+      <div class="field">
+        <label>Program</label>
+        <div class="toggle-row" id="custom-ex-type">
+          <button type="button" data-value="upper" class="active">Upper</button>
+          <button type="button" data-value="lower">Lower</button>
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:0;">
+        <label for="custom-ex-sets">Planned sets</label>
+        <input type="number" id="custom-ex-sets" value="2" min="1" max="10">
+      </div>
+      <button class="btn btn-primary" id="custom-ex-add" style="margin-top:14px;">Add Exercise</button>
+    </div>
+  `;
+
+  qs('[data-act="back"]', container).addEventListener("click", () => navigate("settings"));
+
+  qsa('[data-act="remove-custom"]', container).forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const ok = await confirmModal({
+        title: "Remove this exercise?",
+        body: "This removes it from future workouts. Any past workouts that already used it keep their recorded data.",
+        confirmLabel: "Remove",
+        danger: true,
+      });
+      if (!ok) return;
+      await storage.deleteCustomExercise(btn.dataset.id);
+      applyCustomExercises(await storage.getCustomExercises());
+      toast("Exercise removed");
+      renderProgramOverview(container, navigate);
+    });
+  });
+
+  let selectedType = "upper";
+  const typeToggle = qs("#custom-ex-type", container);
+  qsa("button", typeToggle).forEach((btn) => {
+    btn.addEventListener("click", () => {
+      qsa("button", typeToggle).forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      selectedType = btn.dataset.value;
+    });
+  });
+
+  qs("#custom-ex-add", container).addEventListener("click", async () => {
+    const nameInput = qs("#custom-ex-name", container);
+    const setsInput = qs("#custom-ex-sets", container);
+    const name = nameInput.value.trim();
+    const sets = Math.max(1, Math.min(10, Number(setsInput.value) || 1));
+
+    if (!name) {
+      toast("Enter a name for the exercise");
+      return;
+    }
+
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+    const id = `custom-${slug || "exercise"}-${uid().slice(0, 6)}`;
+
+    await storage.addCustomExercise({ id, name, type: selectedType, sets, createdAt: nowISO() });
+    applyCustomExercises(await storage.getCustomExercises());
+    toast(`${name} added to ${selectedType === "upper" ? "Upper" : "Lower"}`);
+    renderProgramOverview(container, navigate);
+  });
+}
+
+const settings = { render: settingsRender, renderProgramOverview };
+const appEl = document.getElementById("app");
+const navButtons = qsa(".nav-btn");
+
+let currentParams = {};
+let currentRoute = null;
+
+const TOP_LEVEL = ["dashboard", "workout", "history", "exercises", "settings"];
+
+function navRootFor(route) {
+  if (route.startsWith("workout")) return "workout";
+  if (route.startsWith("history")) return "history";
+  if (route.startsWith("exercise")) return "exercises";
+  if (route.startsWith("settings") || route === "program-overview") return "settings";
+  return "dashboard";
+}
+
+function navigate(route, params = {}) {
+  currentParams = params;
+  const id = params.workoutId || params.exerciseId || "";
+  const hash = "#/" + route + (id ? "/" + id : "");
+  if (window.location.hash === hash) {
+    renderRoute(route, params);
+  } else {
+    window.location.hash = hash;
+  }
+}
+
+function parseHash() {
+  const raw = window.location.hash.replace(/^#\//, "");
+  const [route, id] = raw.split("/");
+  return { route: route || "dashboard", id: id || null };
+}
+
+async function renderRoute(route, params) {
+  currentRoute = route;
+  workout.teardown();
+
+  navButtons.forEach((btn) => {
+    const isActive = btn.dataset.route === navRootFor(route);
+    btn.toggleAttribute("aria-current", isActive);
+    if (isActive) btn.setAttribute("aria-current", "page");
+    else btn.removeAttribute("aria-current");
+  });
+
+  appEl.scrollTop = 0;
+  window.scrollTo(0, 0);
+
+  try {
+    switch (route) {
+      case "dashboard":
+        await dashboard.render(appEl, navigate);
+        break;
+      case "workout":
+        await workout.renderWorkoutHome(appEl, navigate);
+        break;
+      case "workout-active":
+        await workout.renderActiveWorkout(appEl, navigate);
+        break;
+      case "workout-summary":
+        await workout.renderWorkoutSummary(appEl, navigate, params);
+        break;
+      case "history":
+        await historyModule.renderList(appEl, navigate);
+        break;
+      case "history-detail":
+        await historyModule.renderDetail(appEl, navigate, params);
+        break;
+      case "exercises":
+        await exercisesModule.renderList(appEl, navigate);
+        break;
+      case "exercise-detail":
+        await exercisesModule.renderDetail(appEl, navigate, params);
+        break;
+      case "settings":
+        await settings.render(appEl, navigate);
+        break;
+      case "program-overview":
+        await settings.renderProgramOverview(appEl, navigate);
+        break;
+      default:
+        await dashboard.render(appEl, navigate);
+    }
+  } catch (err) {
+    console.error("[app] render failed for route", route, err);
+    appEl.innerHTML = `
+      <div class="empty-state">
+        <span class="glyph">⚠</span>
+        <h3>Something went wrong loading this screen</h3>
+        <p>Your workout data is safe in local storage. Try going back to the dashboard.</p>
+        <button class="btn btn-primary" style="margin-top:16px; width:auto; padding-left:24px; padding-right:24px;" id="err-home">Go to Dashboard</button>
+      </div>`;
+    document.getElementById("err-home")?.addEventListener("click", () => navigate("dashboard"));
+  }
+}
+
+window.addEventListener("hashchange", () => {
+  const { route, id } = parseHash();
+  const params = id
+    ? (currentParams.workoutId === id || currentParams.exerciseId === id ? currentParams : (route.startsWith("history") || route.startsWith("workout") ? { workoutId: id } : { exerciseId: id }))
+    : {};
+  renderRoute(route, params);
+});
+
+navButtons.forEach((btn) => {
+  btn.addEventListener("click", () => navigate(btn.dataset.route));
+});
+
+async function registerServiceWorker() {
+  if (!("serviceWorker" in navigator)) return;
+  try {
+    // Relative path so this works when the app is deployed under a
+    // sub-path, e.g. https://username.github.io/gym-tracker/
+    await navigator.serviceWorker.register("./service-worker.js");
+  } catch (err) {
+    console.warn("[app] service worker registration failed:", err);
+  }
+}
+
+async function boot() {
+  const result = await storage.init();
+  initSaveIndicator(storage.onSaveStateChange);
+
+  if (!result.ok) {
+    appEl.innerHTML = `
+      <div class="empty-state">
+        <span class="glyph">⚠</span>
+        <h3>Local storage is unavailable</h3>
+        <p>Ledger could not open its local database (${result.reason || "unknown error"}). This can happen in private browsing mode, or if storage permissions are blocked. Try a normal browser window, allow site storage, or free up device storage, then reload.</p>
+      </div>`;
+    return;
+  }
+
+  const settingsData = await storage.getSettings();
+  applyTheme(settingsData.theme);
+  applyBackground(settingsData.backgroundImage);
+  applyCustomExercises(await storage.getCustomExercises());
+
+  const { route, id } = parseHash();
+  const params = id ? (route.startsWith("history") || route.startsWith("workout") ? { workoutId: id } : { exerciseId: id }) : {};
+  await renderRoute(route, params);
+
+  registerServiceWorker();
+}
+
+boot();
+
+</script>
+</body>
+</html>
